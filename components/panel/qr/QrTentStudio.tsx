@@ -39,6 +39,7 @@ export function QrTentStudio({
   estName,
   logoImg,
   fontFamily,
+  printToken,
 }: {
   cards: Card[];
   saved: QrTentConfig;
@@ -46,6 +47,8 @@ export function QrTentStudio({
   estName: string;
   logoImg: string | null;
   fontFamily?: string;
+  /** Aberto pelo app (link temporário): salvar usa o token em vez da sessão. */
+  printToken?: string;
 }) {
   const t = useTranslations("panel.qr");
   const [cfg, setCfg] = useState<QrTentConfig>(saved);
@@ -60,7 +63,9 @@ export function QrTentStudio({
 
   const save = async () => {
     setStatus("saving");
-    const r = await saveQrTentConfigAction(normalizeQrTentConfig(cfg)).catch(() => ({ ok: false as const }));
+    const r = await saveQrTentConfigAction(normalizeQrTentConfig(cfg), printToken).catch(() => ({
+      ok: false as const,
+    }));
     if (r.ok && "config" in r && r.config) {
       setCfg(r.config);
       setStatus("saved");

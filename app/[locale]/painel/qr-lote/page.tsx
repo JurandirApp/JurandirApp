@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
+import { verifyPrintToken } from "@/lib/auth/print-link";
 import { getEstablishment, listPanelQrSpots } from "@/lib/db/panel";
 import { qrUrl } from "@/lib/panel/helpers";
 import { qrSvg } from "@/lib/qr/encode";
@@ -44,17 +45,23 @@ export default async function QrLotePage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ mesa?: string }>;
+  searchParams: Promise<{ mesa?: string; t?: string }>;
 }) {
   const { locale } = await params;
-  const { mesa } = await searchParams;
+  const { mesa, t: printToken } = await searchParams;
   setRequestLocale(locale);
-  const session = await getSession();
-  if (session?.role !== "ESTABLISHMENT" || !session.establishmentId) {
+  // Painel web: sessão do estabelecimento. App: link temporário (`?t=`) pedido
+  // em /api/public/establishment/qr-print-link (o navegador do celular não tem
+  // a sessão do site).
+  const fromLink = await verifyPrintToken(printToken);
+  const session = fromLink ? null : await getSession();
+  const estId =
+    fromLink ?? (session?.role === "ESTABLISHMENT" && session.establishmentId ? session.establishmentId : null);
+  if (!estId) {
     redirect({ href: "/login", locale });
     return null;
   }
-  const est = await getEstablishment(session.establishmentId);
+  const est = await getEstablishment(estId);
   if (!est) {
     redirect({ href: "/login", locale });
     return null;
@@ -89,13 +96,15 @@ export default async function QrLotePage({
       <style>{`@media print { @page { size: A4; margin: 0; } html, body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .qr-sheet { width: 210mm; } }`}</style>
       <div className="mx-auto mb-6 flex max-w-[1000px] flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
-          <Link
-            href="/painel"
-            className="mb-1 inline-flex items-center gap-1 text-sm font-semibold text-ink/60 no-underline"
-          >
-            <Icon name="arrow_back" size={16} />
-            {t("batchBack")}
-          </Link>
+          {!fromLink && (
+            <Link
+              href="/painel"
+              className="mb-1 inline-flex items-center gap-1 text-sm font-semibold text-ink/60 no-underline"
+            >
+              <Icon name="arrow_back" size={16} />
+              {t("batchBack")}
+            </Link>
+          )}
           <h1 className="m-0 font-display text-[22px] font-extrabold">{t("batchTitle")}</h1>
           <p className="m-0 mt-0.5 text-[13px] text-ink/50">
             {t("batchSubtitle", { n: cards.length, name: est.name })}
@@ -117,6 +126,7 @@ export default async function QrLotePage({
           estName={est.name}
           logoImg={est.logoImg}
           fontFamily={`${fredoka.style.fontFamily}, system-ui, sans-serif`}
+          printToken={fromLink ? printToken : undefined}
         />
       )}
     </div>

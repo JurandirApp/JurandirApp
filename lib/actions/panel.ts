@@ -3,6 +3,7 @@
 import { randomBytes } from "crypto";
 import { saveKitchenConfig } from "@/lib/db/kitchen";
 import { normalizeQrTentConfig, type QrTentConfig } from "@/lib/domain/qr-tent";
+import { verifyPrintToken } from "@/lib/auth/print-link";
 import type { KitchenConfig } from "@/lib/domain/kitchen";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
@@ -728,12 +729,15 @@ export async function saveKitchenConfigAction(
  *  Normaliza no servidor (campos conhecidos, limites); vazio = padrão. */
 export async function saveQrTentConfigAction(
   raw: unknown,
+  printToken?: string,
 ): Promise<{ ok: boolean; config?: QrTentConfig }> {
-  const s = await requireEst();
+  // Do app: link temporário de impressão; do painel: sessão do estabelecimento.
+  const estId = printToken ? await verifyPrintToken(printToken) : (await requireEst()).establishmentId;
+  if (!estId) return { ok: false };
   const config = normalizeQrTentConfig(raw);
   try {
     await prisma.establishment.update({
-      where: { id: s.establishmentId! },
+      where: { id: estId },
       data: { qrTent: config },
     });
     return { ok: true, config };
