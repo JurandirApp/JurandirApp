@@ -8,6 +8,7 @@ import { CATS, CAT_ICON } from "@/lib/data/app";
 import { cartCount, cartTotal } from "@/lib/app/helpers";
 import { useApp } from "../context";
 import { ClosedNotice } from "../ClosedNotice";
+import { ClientLocalePicker } from "../ClientLocalePicker";
 import { CartContents } from "../CartDrawer";
 import { PREVIEW_BANNER_H } from "../PreviewBanner";
 
@@ -149,6 +150,11 @@ export function MenuScreen() {
               className="absolute left-5 top-5 h-14 w-14 rounded-2xl border-2 border-white/85 object-cover shadow-lg"
             />
           )}
+          {/* Idioma — sempre à mão no topo do cardápio (PT | EN | ES). */}
+          <ClientLocalePicker
+            compact
+            className="absolute right-4 top-4 border-white/60 bg-white/90 lg:right-5 lg:top-5"
+          />
           <div className="absolute bottom-0 left-0 right-0 p-5 text-white lg:p-7">
             <h1 className="m-0 font-display text-2xl font-extrabold leading-[1.2] lg:text-4xl">
               {est.name}
