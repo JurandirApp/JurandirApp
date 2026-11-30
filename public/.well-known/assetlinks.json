@@ -1,10 +1,13 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "br.app.jurandirgarcomdigital",
       "sha256_cert_fingerprints": [
+        "05:23:48:F4:82:3F:EB:FE:89:57:5A:BE:E1:A0:DA:FA:1C:E9:BF:5B:09:10:E3:5F:F7:A6:77:24:8C:23:6C:7B",
         "CF:FF:9A:1F:6F:CD:6F:6C:1B:E4:3A:A8:15:0A:47:DF:C6:D7:99:1D:0E:92:71:72:8C:13:F9:B6:34:80:D2:FE"
       ]
     }
