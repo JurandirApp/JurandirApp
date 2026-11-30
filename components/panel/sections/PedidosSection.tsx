@@ -347,8 +347,10 @@ function OrderCard({ order: o }: { order: Order }) {
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2 border-t border-ink/10 pt-3">
-        <div>
+      {/* Quebra em 2 linhas quando não cabe (card estreito): os botões descem
+          em vez de vazar pra fora do card. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-3">
+        <div className="min-w-0">
           {o.expired ? (
             <span className="flex items-center gap-1 text-xs font-medium text-ink/50">
               <Icon name="block" size={14} />
@@ -357,12 +359,12 @@ function OrderCard({ order: o }: { order: Order }) {
           ) : (
             <>
               <span
-                className="font-bold"
+                className="whitespace-nowrap font-bold"
                 style={{ color: inc ? "#e11d48" : "#141821" }}
               >
                 {money(inc ? (o.splits ? o.splits.paidAmt : 0) : total)}
               </span>
-              <span className="ml-2 text-xs text-ink/50">
+              <span className="ml-2 whitespace-nowrap text-xs text-ink/50">
                 {inc
                   ? t("received", { method: methodLabel })
                   : t("via", { method: methodLabel })}
@@ -377,12 +379,12 @@ function OrderCard({ order: o }: { order: Order }) {
           )}
         </div>
         {(o.dbId || (!inc && !o.expired)) && (
-          <div className="flex flex-shrink-0 gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             {waiterModule && o.dbId && (
               <button
                 type="button"
                 onClick={() => openTimeline(o.dbId!)}
-                className="flex items-center gap-1 rounded-lg bg-dune-50 px-3 py-1.5 text-xs font-medium text-ink/70"
+                className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-dune-50 px-3 py-1.5 text-xs font-medium text-ink/70"
               >
                 <Icon name="history" size={14} />
                 {t("history")}
@@ -393,7 +395,7 @@ function OrderCard({ order: o }: { order: Order }) {
                 <button
                   type="button"
                   onClick={() => printOrder(o.id)}
-                  className="flex items-center gap-1 rounded-lg bg-dune-50 px-3 py-1.5 text-xs font-medium text-ink/70"
+                  className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-dune-50 px-3 py-1.5 text-xs font-medium text-ink/70"
                 >
                   <Icon name="print" size={14} />
                   {t("print")}
@@ -402,7 +404,7 @@ function OrderCard({ order: o }: { order: Order }) {
                   <button
                     type="button"
                     onClick={() => deliverOrder(o.id)}
-                    className="flex items-center gap-1 rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-medium text-white"
+                    className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#10b981] px-3 py-1.5 text-xs font-medium text-white"
                   >
                     <Icon name="check" size={14} />
                     {t("deliver")}
