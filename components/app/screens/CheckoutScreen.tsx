@@ -17,7 +17,7 @@ export function CheckoutScreen() {
     est, loc, spotFromQr, beach, menu, cart, addItem, decItem, removeItem, goMenu,
     note, setNote, mode, setMode, selPay, pickPay,
     people, pplPlus, pplMinus, paying, finish,
-    wallets, walletAttempt, payWithWallet, toastMsg, preview,
+    wallets, walletAttempt, payWithWallet, toastMsg, preview, kitchenOpen, kitchenLabel,
   } = useApp();
   const t = useTranslations("app");
   const tPay = useTranslations("app.pay");
@@ -31,7 +31,11 @@ export function CheckoutScreen() {
   const full = mode === "full";
   // Bar fechado agora: o pedido é permitido, mas o cliente confirma antes
   // ("O estabelecimento está fechado, realmente gostaria de continuar?").
-  const closed = !est.openNow;
+  // Cozinha fechada com item da cozinha no carrinho: mesma regra (aviso +
+  // confirmação, sem bloquear).
+  const barClosed = !est.openNow;
+  const kitchenRisk = !kitchenOpen && cart.some((c) => menu.find((x) => x.id === c.id)?.kitchen);
+  const closed = barClosed || kitchenRisk;
   const [closedAck, setClosedAck] = useState(false);
   const [closedAsk, setClosedAsk] = useState<null | (() => void)>(null);
   /** Roda `fn` direto, ou primeiro pede a confirmação de bar fechado. */
@@ -102,9 +106,23 @@ export function CheckoutScreen() {
         {t("confirmOrder")}
       </h1>
 
-      {closed && (
+      {barClosed && (
         <div className="mb-4">
           <ClosedNotice variant="checkout" />
+        </div>
+      )}
+      {!barClosed && kitchenRisk && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-3 rounded-2xl bg-[#b91c1c] px-4 py-3 text-white"
+          style={{ boxShadow: "0 6px 16px -6px rgba(185,28,28,.55)" }}
+        >
+          <Icon name="soup_kitchen" size={22} className="mt-px flex-shrink-0" />
+          <span className="text-[13px] leading-[1.35]">
+            <b className="block text-[15px] font-extrabold uppercase tracking-[.02em]">{t("kitchenClosed")}</b>
+            {kitchenLabel && <b className="block font-semibold">{kitchenLabel}</b>}
+            <span className="block text-white/90">{t("kitchenClosedBanner")}</span>
+          </span>
         </div>
       )}
 
@@ -424,6 +442,7 @@ export function CheckoutScreen() {
       </div>
       {closedAsk && (
         <ClosedConfirmModal
+          kind={barClosed ? "bar" : "kitchen"}
           onCancel={() => setClosedAsk(null)}
           onConfirm={() => {
             const next = closedAsk;

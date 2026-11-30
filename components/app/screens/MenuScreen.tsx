@@ -351,20 +351,20 @@ export function MenuScreen() {
           </p>
         )}
 
-        {/* Cozinha fechada — aviso geral (itens da cozinha ficam indisponíveis) */}
+        {/* Cozinha fechada — aviso forte (não bloqueia: dá pra pedir e pagar) */}
         {!kitchenOpen && hasKitchenItems && (
-          <div className="mx-4 mb-3 mt-1 flex items-start lg:mx-0 gap-2 rounded-2xl border border-[#fde68a] bg-[#fffbeb] px-3.5 py-2.5 text-[13px] text-[#92400e]">
-            <Icon
-              name="soup_kitchen"
-              size={18}
-              className="mt-px flex-shrink-0"
-            />
-            <span>
-              <b className="font-bold">{t("kitchenClosed")}</b>
-              {kitchenLabel ? ` · ${kitchenLabel}` : ""}
-              <span className="block text-xs text-[#b45309]">
-                {t("kitchenClosedBanner")}
-              </span>
+          <div
+            role="alert"
+            className="mx-4 mb-3 mt-1 flex items-start gap-3 rounded-2xl bg-[#b91c1c] px-4 py-3 text-white lg:mx-0"
+            style={{ boxShadow: "0 6px 16px -6px rgba(185,28,28,.55)" }}
+          >
+            <Icon name="soup_kitchen" size={22} className="mt-px flex-shrink-0" />
+            <span className="text-[13px] leading-[1.35]">
+              <b className="block text-[15px] font-extrabold uppercase tracking-[.02em]">
+                {t("kitchenClosed")}
+              </b>
+              {kitchenLabel && <b className="block font-semibold">{kitchenLabel}</b>}
+              <span className="block text-white/90">{t("kitchenClosedBanner")}</span>
             </span>
           </div>
         )}
@@ -517,6 +517,14 @@ function MiniCard({
         >
           {badge}
         </span>
+        {closed && (
+          <span
+            title={closedLabel}
+            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#b91c1c] text-white"
+          >
+            <Icon name="soup_kitchen" size={13} />
+          </span>
+        )}
       </div>
       <div className="p-2.5">
         <h3 className="m-0 truncate text-sm font-semibold leading-[1.2]">
@@ -533,23 +541,15 @@ function MiniCard({
               {money(m.price)}
             </p>
           </div>
-          {closed ? (
-            <span
-              title={closedLabel}
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[#f1f5f9] text-ink/40"
-            >
-              <Icon name="soup_kitchen" size={16} />
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={onAdd}
-              aria-label={addAria}
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-coral text-white"
-            >
-              <Icon name="add" size={16} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label={addAria}
+            title={closed ? closedLabel : undefined}
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-coral text-white"
+          >
+            <Icon name="add" size={16} />
+          </button>
         </div>
       </div>
     </div>
@@ -570,7 +570,7 @@ function ItemCard({
   onAdd: () => void;
   onDec: () => void;
   t: ReturnType<typeof useTranslations>;
-  /** Cozinha fechada: item indisponível (não pode ser adicionado). */
+  /** Cozinha fechada: o item continua adicionável, só com aviso. */
   closed?: boolean;
   closedText?: string;
 }) {
@@ -585,7 +585,6 @@ function ItemCard({
           className="h-44 w-full bg-[#e2e8f0] bg-cover bg-center"
           style={{
             backgroundImage: `url("${m.photo}")`,
-            ...(closed ? { filter: "grayscale(1)", opacity: 0.6 } : {}),
           }}
         />
         {promo && (
@@ -608,9 +607,11 @@ function ItemCard({
         <p className="m-0 mt-1 text-xs leading-[1.4] text-[#94a3b8]">
           {m.desc}
         </p>
-        {closed && closedText && (
-          <p className="m-0 mt-1.5 text-[11px] font-semibold text-[#b45309]">
-            {closedText}
+        {closed && (
+          <p className="m-0 mt-1.5 flex items-center gap-1 text-[11px] font-bold text-[#b91c1c]">
+            <Icon name="soup_kitchen" size={13} />
+            {t("kitchenClosed")}
+            {closedText ? ` · ${closedText}` : ""}
           </p>
         )}
         <div className="mt-3 flex items-center justify-between">
@@ -624,12 +625,7 @@ function ItemCard({
               {money(m.price)}
             </span>
           </div>
-          {closed ? (
-            <span className="flex items-center gap-1 rounded-xl bg-[#f1f5f9] px-3 py-2 text-xs font-bold text-ink/50">
-              <Icon name="soup_kitchen" size={14} />
-              {t("kitchenClosed")}
-            </span>
-          ) : qty > 0 ? (
+          {qty > 0 ? (
             <div className="flex items-center gap-2">
               <button
                 type="button"

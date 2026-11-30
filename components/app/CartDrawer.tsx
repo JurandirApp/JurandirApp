@@ -72,7 +72,7 @@ export function CartContents() {
                 {money(m.price * c.qty)}
               </p>
               {!kitchenOpen && m.kitchen && (
-                <p className="m-0 text-[11px] font-semibold text-[#b45309]">
+                <p className="m-0 text-[11px] font-bold text-[#b91c1c]">
                   {t("kitchenClosedInCart")}
                 </p>
               )}

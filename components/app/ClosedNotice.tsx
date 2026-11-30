@@ -39,9 +39,12 @@ export function ClosedNotice({ variant }: { variant: "menu" | "checkout" }) {
 export function ClosedConfirmModal({
   onConfirm,
   onCancel,
+  kind = "bar",
 }: {
   onConfirm: () => void;
   onCancel: () => void;
+  /** "bar" = estabelecimento fechado; "kitchen" = só a cozinha fechada. */
+  kind?: "bar" | "kitchen";
 }) {
   const { est } = useApp();
   const t = useTranslations("app");
@@ -58,14 +61,14 @@ export function ClosedConfirmModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#fee2e2] text-[#b91c1c]">
-          <Icon name="door_front" size={26} />
+          <Icon name={kind === "kitchen" ? "soup_kitchen" : "door_front"} size={26} />
         </div>
         <h2 id="closed-confirm-title" className="m-0 font-display text-xl font-extrabold">
-          {t("closedConfirmTitle")}
+          {kind === "kitchen" ? t("kitchenConfirmTitle") : t("closedConfirmTitle")}
         </h2>
         <p className="m-0 mt-2 text-sm text-ink/70">
-          {t("closedConfirmBody")}
-          {est.nextOpenLabel ? ` (${est.nextOpenLabel})` : ""}
+          {kind === "kitchen" ? t("kitchenConfirmBody") : t("closedConfirmBody")}
+          {kind === "bar" && est.nextOpenLabel ? ` (${est.nextOpenLabel})` : ""}
         </p>
         <div className="mt-5 flex flex-col gap-2">
           <button

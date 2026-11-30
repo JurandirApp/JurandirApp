@@ -12,7 +12,6 @@ import { orderCreateSchema, type OrderCreateInput } from "../validation";
 import { getProvider, resolveGateway, type PixCharge } from "@/lib/payments";
 import { enqueuePrintJob } from "./print";
 import { allSharesCharged } from "@/lib/app/split";
-import { assertKitchenAllows } from "./kitchen";
 
 export { OrderError, isClosedError } from "@/lib/domain/order-errors";
 
@@ -34,9 +33,8 @@ export async function createOrder(input: OrderCreateInput) {
   // Bar fechado (horário semanal) NÃO bloqueia mais: o cliente vê o aviso e
   // confirma no app/site antes de pagar. (OrderError("closed") continua
   // existindo só por compatibilidade com apps antigos.)
-  // Cozinha fechada + item da cozinha → KitchenClosedError (code "kitchenClosed")
-  // ANTES de qualquer cobrança. Sem config de cozinha, nunca bloqueia.
-  await assertKitchenAllows(est, data.items);
+  // Cozinha fechada também NÃO bloqueia mais (mesma regra do bar fechado): o
+  // cliente vê um aviso bem claro e confirma antes de pagar.
 
   const subtotal = data.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   const { platformFee, serviceFee, total } = computeTotals(

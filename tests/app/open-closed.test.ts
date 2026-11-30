@@ -59,4 +59,22 @@ describe("criação de pedido com bar fechado", () => {
     expect((err as Error).message).toBe("passou do guard");
     vi.useRealTimers();
   });
+
+  it("cozinha fechada com item da cozinha NÃO bloqueia mais (segue pra criação)", async () => {
+    m.estFind.mockResolvedValue({
+      id: "e1",
+      weeklyHours: null,
+      kitchenHours: FRI_18,
+      kitchenCategories: ["Porção"],
+      platformFeePct: 8,
+      serviceFeePct: 0,
+    });
+    m.orderFind.mockRejectedValue(new Error("passou do guard"));
+    const err = await createOrder({ ...body, items: [{ name: "Batata", qty: 1, unitPrice: 30 }] } as never).catch(
+      (e) => e,
+    );
+    expect((err as { code?: string }).code).not.toBe("kitchenClosed");
+    expect((err as Error).message).toBe("passou do guard");
+    vi.useRealTimers();
+  });
 });

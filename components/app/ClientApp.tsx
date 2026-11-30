@@ -436,13 +436,8 @@ export function ClientApp({
     };
 
 
-    // Cozinha fechada + item da cozinha no carrinho → avisa e não segue.
-    const kitchenBlocked = () => {
-      if (kitchenOpen) return false;
-      const blocked = cart.some((c) => menu.find((x) => x.id === c.id)?.kitchen);
-      if (blocked) toastMsg(t("kitchenClosedOrder"), 3200);
-      return blocked;
-    };
+    // Cozinha fechada: NÃO bloqueia mais — o aviso fica no cardápio/carrinho e
+    // o checkout pede confirmação antes de pagar.
 
     // Modo visualização: nenhuma ação de pagamento/pedido roda (o servidor
     // também recusa com `previewMode`).
@@ -455,7 +450,6 @@ export function ClientApp({
       if (previewBlocked()) return;
       const where = locOverride || loc;
       if (!where) return; // o checkout pede o lugar antes de chegar aqui
-      if (kitchenBlocked()) return;
       const items = cart.flatMap((c) => {
         const m = menu.find((x) => x.id === c.id);
         return m ? [{ name: m.name, qty: c.qty, unitPrice: m.price }] : [];
@@ -557,7 +551,6 @@ export function ClientApp({
 
     const openCardPay = () => {
       if (previewBlocked()) return;
-      if (kitchenBlocked()) return;
       const items = cart.flatMap((c) => {
         const m = menu.find((x) => x.id === c.id);
         return m ? [{ name: m.name, qty: c.qty, unitPrice: m.price }] : [];
@@ -580,7 +573,6 @@ export function ClientApp({
     // com a folha aberta e o valor autorizado tem que ser o do pedido.
     const walletAttempt = (): WalletAttempt | null => {
       if (previewBlocked()) return null;
-      if (kitchenBlocked()) return null;
       const items = cart.flatMap((c) => {
         const m = menu.find((x) => x.id === c.id);
         return m ? [{ name: m.name, qty: c.qty, unitPrice: m.price }] : [];
@@ -722,9 +714,9 @@ export function ClientApp({
 
       cart,
       addItem: (id) => {
+        // Cozinha fechada: só avisa (o item entra no carrinho mesmo assim).
         if (!kitchenOpen && menu.find((x) => x.id === id)?.kitchen) {
-          toastMsg(kitchenLabel ? `${t("kitchenClosed")} · ${kitchenLabel}` : t("kitchenClosed"), 3200);
-          return;
+          toastMsg(t("kitchenClosedOrder"), 3600);
         }
         setCart((s) => {
           const ex = s.find((c) => c.id === id);
