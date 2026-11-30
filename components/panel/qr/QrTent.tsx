@@ -2,7 +2,7 @@
  * Display de mesa com o QR do Jurandir — implementação do design
  * "Cardapio QR Jurandir" (Claude Design), com o fundo no creme original da
  * marca (#EDD8A3). O design tem 400 × 600 px; aqui cada px vira 0,2465 mm
- * (98,6 × 147,9 mm), então cabem 4 por folha A4 e a tela mostra igual ao
+ * (98,6 × 147,9 mm), então cabem 4 por folha A4 (encostados) e a tela mostra igual ao
  * impresso. Estilos inline: não depende do Tailwind.
  *
  * O QR vem pronto (SVG do `lib/qr/encode` com nível H — o mascote no centro
@@ -27,7 +27,7 @@ export type QrTentProps = {
   qrSvg: string;
   estName: string;
   logoImg?: string | null;
-  /** Fundo do círculo da logo. */
+  /** Fundo do círculo da logo ("transparent" = sem fundo e sem borda). */
   logoBg?: string;
   /** Endereço e horário do rodapé — `\n` quebra a linha. */
   address?: string | null;
@@ -59,7 +59,6 @@ export function QrTent({
         width: u(400),
         height: u(600),
         background: CREAM,
-        padding: u(9),
         boxSizing: "border-box",
         fontFamily,
         color: INK,
@@ -74,8 +73,9 @@ export function QrTent({
           position: "relative",
           width: "100%",
           height: "100%",
-          border: `${u(1.5)} solid #3a3026`,
-          borderRadius: u(4),
+          // A borda escura é a própria beirada do display (linha de corte):
+          // sem margem creme por fora nem moldura interna.
+          border: `${u(1.5)} solid ${FOOTER}`,
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
@@ -239,8 +239,8 @@ export function QrTent({
               width: u(92),
               height: u(92),
               borderRadius: "50%",
-              background: logoBg,
-              border: `${u(3)} solid ${FOOTER_TEXT}`,
+              background: logoBg === "transparent" ? "transparent" : logoBg,
+              border: logoBg === "transparent" ? "none" : `${u(3)} solid ${FOOTER_TEXT}`,
               boxSizing: "border-box",
               overflow: "hidden",
               display: "flex",
@@ -260,7 +260,7 @@ export function QrTent({
                   backgroundSize: "contain",
                   backgroundRepeat: "no-repeat",
                   backgroundOrigin: "content-box",
-                  padding: `${u(16)} ${u(10)}`,
+                  padding: logoBg === "transparent" ? u(4) : `${u(16)} ${u(10)}`,
                   boxSizing: "border-box",
                 }}
               />
@@ -274,7 +274,7 @@ export function QrTent({
                   textTransform: "uppercase",
                   padding: `0 ${u(9)}`,
                   overflowWrap: "break-word",
-                  color: isDark(logoBg) ? "#ffffff" : INK,
+                  color: logoBg === "transparent" || isDark(logoBg) ? "#ffffff" : INK,
                 }}
               >
                 {estName}

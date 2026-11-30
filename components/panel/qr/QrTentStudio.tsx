@@ -23,7 +23,8 @@ const FIELDS: { key: QrTentTextKey; label: string; multiline?: boolean }[] = [
   { key: "hours", label: "tentFHours", multiline: true },
 ];
 
-// Cores rápidas pro fundo do círculo da logo.
+// Cores rápidas pro fundo do círculo da logo. Na impressão os displays ficam
+// encostados (gap 0): um corte na borda separa dois de uma vez.
 const LOGO_BGS = ["#ffffff", "#0f4170", "#1b1a18", "#edd8a3", "#d9363e"];
 
 /**
@@ -147,9 +148,30 @@ export function QrTentStudio({
                   }}
                 />
               ))}
+              {/* Sem fundo: tira a cor e a borda do círculo. */}
+              <button
+                type="button"
+                onClick={() => set({ logoBg: "transparent" })}
+                className="flex h-6 items-center gap-1 rounded-full bg-white px-2 text-[11px] font-semibold text-ink/70"
+                style={{
+                  border: cfg.logoBg === "transparent" ? "2px solid #FF6B4A" : "1px solid rgba(20,24,33,.25)",
+                }}
+              >
+                <span
+                  aria-hidden
+                  className="h-3.5 w-3.5 rounded-full"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(45deg,#ccc 25%,transparent 25%,transparent 75%,#ccc 75%),linear-gradient(45deg,#ccc 25%,#fff 25%,#fff 75%,#ccc 75%)",
+                    backgroundSize: "6px 6px",
+                    backgroundPosition: "0 0,3px 3px",
+                  }}
+                />
+                {t("tentFLogoNoBg")}
+              </button>
               <input
                 type="color"
-                value={cfg.logoBg ?? "#ffffff"}
+                value={cfg.logoBg && cfg.logoBg !== "transparent" ? cfg.logoBg : "#ffffff"}
                 onChange={(e) => set({ logoBg: e.target.value })}
                 aria-label={t("tentFLogoBg")}
                 className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
@@ -187,7 +209,7 @@ export function QrTentStudio({
         )}
       </div>
 
-      <div className="qr-sheet mx-auto flex max-w-[1000px] flex-wrap justify-center gap-4 print:max-w-none print:gap-x-[2mm] print:gap-y-0">
+      <div className="qr-sheet mx-auto flex max-w-[1000px] flex-wrap justify-center gap-4 print:max-w-none print:gap-0">
         {cards.map((c) => (
           <QrTent
             key={c.id}

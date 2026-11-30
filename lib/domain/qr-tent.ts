@@ -19,7 +19,8 @@ export type QrTentConfig = Partial<Record<QrTentTextKey, string>> & {
   showLabel: boolean;
   /** Mostra a logo do estabelecimento no rodapé (padrão: sim). */
   showLogo: boolean;
-  /** Cor de fundo do círculo da logo ("#rrggbb"); ausente = branco. */
+  /** Fundo do círculo da logo: "#rrggbb" ou "transparent" (sem fundo nem
+   *  borda — a logo fica solta sobre o rodapé); ausente = branco. */
   logoBg?: string;
 };
 
@@ -50,8 +51,9 @@ export function normalizeQrTentConfig(raw: unknown): QrTentConfig {
       : v.replace(/\s+/g, " ").trim().slice(0, QR_TENT_LIMITS[key]);
     if (t) out[key] = t;
   }
-  if (typeof src.logoBg === "string" && /^#[0-9a-f]{6}$/i.test(src.logoBg.trim())) {
-    out.logoBg = src.logoBg.trim().toLowerCase();
+  if (typeof src.logoBg === "string") {
+    const bg = src.logoBg.trim().toLowerCase();
+    if (bg === "transparent" || /^#[0-9a-f]{6}$/.test(bg)) out.logoBg = bg;
   }
   return out;
 }

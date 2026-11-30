@@ -29,6 +29,7 @@ describe("personalização do display de mesa", () => {
     expect(c.headline1).toBe("linha quebrada");
     expect(c.logoBg).toBe("#0f4170");
     expect(normalizeQrTentConfig({ logoBg: "red;background:url(x)" }).logoBg).toBeUndefined();
+    expect(normalizeQrTentConfig({ logoBg: "Transparent" }).logoBg).toBe("transparent");
   });
 
   it("texto personalizado vence o padrão; ausente cai no padrão", () => {
