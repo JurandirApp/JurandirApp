@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Icon } from "@/components/ui/Icon";
 import type { Qr } from "@/lib/data/panel";
 import { qrImg, qrUrl } from "@/lib/panel/helpers";
@@ -11,13 +12,11 @@ export function QrZoomModal({
   slug,
   restName,
   onClose,
-  onPrint,
 }: {
   qr: Qr;
   slug: string;
   restName: string;
   onClose: () => void;
-  onPrint: () => void;
 }) {
   const t = useTranslations("panel.qr");
   useEffect(() => {
@@ -57,14 +56,16 @@ export function QrZoomModal({
           {t.rich("zoomHint", { label: qr.label, b: (c) => <b>{c}</b> })}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onPrint}
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-dune-50 p-2.5 text-sm font-semibold text-ink/70"
+          {/* Display de mesa (A6) só desta mesa, em nova aba pra imprimir. */}
+          <Link
+            href={{ pathname: "/painel/qr-lote", query: { mesa: qr.label } }}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-dune-50 p-2.5 text-sm font-semibold text-ink/70 no-underline"
           >
             <Icon name="print" size={15} />
-            {t("print")}
-          </button>
+            {t("tentPrintOne")}
+          </Link>
           <a
             href={qrImg(slug, qr.label, 600)}
             target="_blank"

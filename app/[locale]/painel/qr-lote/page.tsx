@@ -6,6 +6,8 @@ import { getEstablishment, listPanelQrSpots } from "@/lib/db/panel";
 import { qrUrl } from "@/lib/panel/helpers";
 import { qrSvg } from "@/lib/qr/encode";
 import { BEACH_TYPES } from "@/lib/data/admin";
+import { formatWeekly, labelLocale, normalizeWeekly } from "@/lib/domain/schedule";
+import { QrTent } from "@/components/panel/qr/QrTent";
 import { Icon } from "@/components/ui/Icon";
 import { PrintButton } from "./PrintButton";
 
@@ -19,13 +21,28 @@ export async function generateMetadata({
   return { title: t("batchTitle"), robots: { index: false } };
 }
 
+// Dias abreviados (índice 0 = domingo) e conjunção pro horário do rodapé.
+const DAYS = {
+  pt: { labels: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], and: "e" },
+  en: { labels: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], and: "and" },
+  es: { labels: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], and: "y" },
+} as const;
+
 /**
- * Folha de impressão com o QR de TODAS as mesas/guarda-sóis do estabelecimento
- * logado. Os QRs são gerados aqui no servidor (SVG, sem API externa); o
+ * Folha de impressão dos DISPLAYS de mesa (A6, 4 por A4) de todas as
+ * mesas/guarda-sóis do estabelecimento logado — ou só de uma (`?mesa=Mesa 1`).
+ * Os QRs são gerados aqui no servidor (SVG nível H, sem API externa); o
  * "Imprimir" do navegador também salva em PDF.
  */
-export default async function QrLotePage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function QrLotePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ mesa?: string }>;
+}) {
   const { locale } = await params;
+  const { mesa } = await searchParams;
   setRequestLocale(locale);
   const session = await getSession();
   if (session?.role !== "ESTABLISHMENT" || !session.establishmentId) {
@@ -37,13 +54,29 @@ export default async function QrLotePage({ params }: { params: Promise<{ locale:
     redirect({ href: "/login", locale });
     return null;
   }
-  const spots = await listPanelQrSpots(est.id);
+  const all = await listPanelQrSpots(est.id);
+  const spots = mesa ? all.filter((s) => s.label === mesa) : all;
   const t = await getTranslations({ locale, namespace: "panel.qr" });
   const beach = BEACH_TYPES.includes(est.type);
-  const cards = spots.map((s) => ({ id: s.id, label: s.label, svg: qrSvg(qrUrl(est.slug, s.label)) }));
+  const cards = spots.map((s) => ({
+    id: s.id,
+    label: s.label,
+    svg: qrSvg(qrUrl(est.slug, s.label), { ecl: "H", margin: 2 }),
+  }));
+  const days = DAYS[labelLocale(locale)];
+  const week = normalizeWeekly(est.weeklyHours);
+  const hours = formatWeekly(week, { labels: [...days.labels], and: days.and, allClosed: "" }) || null;
+  const address = [est.address, est.city].filter(Boolean).join(" · ") || null;
+  const texts = {
+    headline1: t("tentHeadline1"),
+    headline2: t("tentHeadline2"),
+    bubble: t("tentBubble"),
+  };
 
   return (
     <div className="min-h-screen bg-white px-6 py-6 text-ink print:p-0">
+      {/* A4 sem margem: 4 displays A6 (2 × 2) por folha, cores de fundo mantidas. */}
+      <style>{`@media print { @page { size: A4; margin: 0; } html, body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .qr-sheet { width: 210mm; } }`}</style>
       <div className="mx-auto mb-6 flex max-w-[1000px] flex-wrap items-center justify-between gap-3 print:hidden">
         <div>
           <Link
@@ -57,6 +90,7 @@ export default async function QrLotePage({ params }: { params: Promise<{ locale:
           <p className="m-0 mt-0.5 text-[13px] text-ink/50">
             {t("batchSubtitle", { n: cards.length, name: est.name })}
           </p>
+          <p className="m-0 mt-0.5 text-[12px] text-ink/40">{t("tentSize")}</p>
         </div>
         {cards.length > 0 && <PrintButton label={t("batchPrint")} />}
       </div>
@@ -66,23 +100,18 @@ export default async function QrLotePage({ params }: { params: Promise<{ locale:
           {beach ? t("batchEmptyBeach") : t("batchEmptyTable")}
         </p>
       ) : (
-        <div className="mx-auto grid max-w-[1000px] grid-cols-2 gap-4 sm:grid-cols-3 print:max-w-none print:grid-cols-3 print:gap-3">
+        <div className="qr-sheet mx-auto flex max-w-[1000px] flex-wrap justify-center gap-4 print:max-w-none print:gap-0">
           {cards.map((c) => (
-            <div
+            <QrTent
               key={c.id}
-              className="flex break-inside-avoid flex-col items-center rounded-2xl border-2 border-ink p-3 text-center"
-            >
-              <p className="m-0 font-display text-[13px] font-bold uppercase tracking-[.04em] text-ink/60">
-                {est.name}
-              </p>
-              {/* SVG gerado por lib/qr/encode (só números e atributos fixos). */}
-              <div
-                className="my-2 aspect-square w-full max-w-[220px]"
-                dangerouslySetInnerHTML={{ __html: c.svg }}
-              />
-              <p className="m-0 font-display text-[18px] font-extrabold">{c.label}</p>
-              <p className="m-0 mt-1 text-[11px] text-ink/50">{t("batchScanHint")}</p>
-            </div>
+              label={c.label}
+              qrSvg={c.svg}
+              estName={est.name}
+              logoImg={est.logoImg}
+              address={address}
+              hours={hours}
+              texts={texts}
+            />
           ))}
         </div>
       )}

@@ -100,14 +100,16 @@ export function QrSection() {
                 <Icon name="download" size={13} />
                 {t("qr.download")}
               </a>
-              <button
-                type="button"
-                onClick={() => openZoom(q)}
-                aria-label={t("qr.print")}
+              <Link
+                href={{ pathname: "/painel/qr-lote", query: { mesa: q.label } }}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={t("qr.tentPrintOne")}
+                title={t("qr.tentPrintOne")}
                 className="flex w-8 flex-shrink-0 items-center justify-center rounded-lg bg-dune-50 text-ink/70"
               >
                 <Icon name="print" size={14} />
-              </button>
+              </Link>
               <button
                 type="button"
                 onClick={() => askDeleteQr(q)}

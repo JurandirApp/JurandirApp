@@ -1,16 +1,26 @@
 /**
  * Gerador de QR Code LOCAL (sem API externa nem dependência), suficiente pros
- * links das mesas/guarda-sóis: modo byte (UTF-8), correção de erro nível M,
+ * links das mesas/guarda-sóis: modo byte (UTF-8), correção de erro nível M
+ * (padrão) ou H (30% — usado quando vai uma figura no meio do QR),
  * versões 1 a 10 (até 213 bytes). Baseado no algoritmo de referência do
  * "QR Code generator" de Project Nayuki (MIT) — mesma montagem de blocos,
  * Reed-Solomon, posicionamento e máscaras da norma ISO/IEC 18004.
  */
 
 const MAX_VERSION = 10;
-// Nível M, índice = versão (0 não existe).
-const ECC_PER_BLOCK = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];
-const NUM_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
-const FORMAT_BITS_M = 0; // bits do nível M no format info
+
+/** Nível de correção de erro: M recupera ~15% do código, H ~30%. */
+export type QrEcl = "M" | "H";
+// Índice = versão (0 não existe). Tabelas da norma (iguais às do Nayuki).
+const ECC_PER_BLOCK: Record<QrEcl, number[]> = {
+  M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26],
+  H: [-1, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28],
+};
+const NUM_BLOCKS: Record<QrEcl, number[]> = {
+  M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5],
+  H: [-1, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8],
+};
+const FORMAT_BITS: Record<QrEcl, number> = { M: 0, H: 2 }; // bits do nível no format info
 
 export type QrMatrix = { size: number; modules: boolean[][] };
 
@@ -25,8 +35,8 @@ function rawDataModules(ver: number): number {
   return r;
 }
 
-function dataCodewords(ver: number): number {
-  return Math.floor(rawDataModules(ver) / 8) - ECC_PER_BLOCK[ver] * NUM_BLOCKS[ver];
+function dataCodewords(ver: number, ecl: QrEcl): number {
+  return Math.floor(rawDataModules(ver) / 8) - ECC_PER_BLOCK[ecl][ver] * NUM_BLOCKS[ecl][ver];
 }
 
 // ---- Reed-Solomon sobre GF(2^8) / 0x11D ----
@@ -70,7 +80,7 @@ function utf8(text: string): number[] {
   return Array.from(new TextEncoder().encode(text));
 }
 
-function encodeData(bytes: number[], ver: number): number[] {
+function encodeData(bytes: number[], ver: number, ecl: QrEcl): number[] {
   const bits: number[] = [];
   const push = (val: number, len: number) => {
     for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
@@ -78,7 +88,7 @@ function encodeData(bytes: number[], ver: number): number[] {
   push(0b0100, 4); // modo byte
   push(bytes.length, ver <= 9 ? 8 : 16);
   for (const b of bytes) push(b, 8);
-  const cap = dataCodewords(ver) * 8;
+  const cap = dataCodewords(ver, ecl) * 8;
   push(0, Math.min(4, cap - bits.length)); // terminador
   push(0, (8 - (bits.length % 8)) % 8);
   for (let pad = 0xec; bits.length < cap; pad ^= 0xec ^ 0x11) push(pad, 8);
@@ -89,9 +99,9 @@ function encodeData(bytes: number[], ver: number): number[] {
   return out;
 }
 
-function addEccAndInterleave(data: number[], ver: number): number[] {
-  const numBlocks = NUM_BLOCKS[ver];
-  const eccLen = ECC_PER_BLOCK[ver];
+function addEccAndInterleave(data: number[], ver: number, ecl: QrEcl): number[] {
+  const numBlocks = NUM_BLOCKS[ecl][ver];
+  const eccLen = ECC_PER_BLOCK[ecl][ver];
   const raw = Math.floor(rawDataModules(ver) / 8);
   const numShort = numBlocks - (raw % numBlocks);
   const shortLen = Math.floor(raw / numBlocks);
@@ -134,7 +144,7 @@ const MASKS: ((x: number, y: number) => boolean)[] = [
   (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
 
-function build(codewords: number[], ver: number, mask: number): QrMatrix {
+function build(codewords: number[], ver: number, mask: number, ecl: QrEcl): QrMatrix {
   const size = ver * 4 + 17;
   const m: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
   const fn: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
@@ -174,7 +184,7 @@ function build(codewords: number[], ver: number, mask: number): QrMatrix {
   }
 
   // Format info (com a máscara escolhida) — as duas cópias + módulo escuro.
-  const fdata = (FORMAT_BITS_M << 3) | mask;
+  const fdata = (FORMAT_BITS[ecl] << 3) | mask;
   let rem = fdata;
   for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
   const fbits = ((fdata << 10) | rem) ^ 0x5412;
@@ -260,20 +270,20 @@ function penalty({ size, modules: m }: QrMatrix): number {
 
 /** Gera a matriz do QR pra `text`. `mask` fixa a máscara (0–7); sem ela,
  *  escolhe a de menor penalidade. Lança se o texto não couber na versão 10. */
-export function encodeQr(text: string, mask?: number): QrMatrix {
+export function encodeQr(text: string, mask?: number, ecl: QrEcl = "M"): QrMatrix {
   const bytes = utf8(text);
   let ver = 1;
   for (; ver <= MAX_VERSION; ver++) {
     const need = 4 + (ver <= 9 ? 8 : 16) + bytes.length * 8;
-    if (need <= dataCodewords(ver) * 8) break;
+    if (need <= dataCodewords(ver, ecl) * 8) break;
   }
   if (ver > MAX_VERSION) throw new Error("qr: texto longo demais");
-  const cw = addEccAndInterleave(encodeData(bytes, ver), ver);
-  if (mask != null) return build(cw, ver, mask);
+  const cw = addEccAndInterleave(encodeData(bytes, ver, ecl), ver, ecl);
+  if (mask != null) return build(cw, ver, mask, ecl);
   let best: QrMatrix | null = null;
   let bestP = Infinity;
   for (let k = 0; k < 8; k++) {
-    const q = build(cw, ver, k);
+    const q = build(cw, ver, k, ecl);
     const pk = penalty(q);
     if (pk < bestP) {
       bestP = pk;
@@ -284,8 +294,11 @@ export function encodeQr(text: string, mask?: number): QrMatrix {
 }
 
 /** SVG (string) do QR, com margem de 4 módulos (zona de silêncio). */
-export function qrSvg(text: string, opts: { margin?: number; dark?: string; light?: string } = {}): string {
-  const { size, modules } = encodeQr(text);
+export function qrSvg(
+  text: string,
+  opts: { margin?: number; dark?: string; light?: string; ecl?: QrEcl } = {},
+): string {
+  const { size, modules } = encodeQr(text, undefined, opts.ecl ?? "M");
   const margin = opts.margin ?? 4;
   const dim = size + margin * 2;
   let d = "";

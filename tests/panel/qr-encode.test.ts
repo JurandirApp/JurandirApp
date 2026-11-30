@@ -5,7 +5,10 @@ import { encodeQr, qrSvg } from "@/lib/qr/encode";
 // os mesmos parâmetros (modo byte, nível M, máscara fixa) na hora de escrever o
 // encoder — garantem que a matriz não muda por acidente.
 function hash(text: string, mask: number): { size: number; h: number } {
-  const { size, modules } = encodeQr(text, mask);
+  return hash2(text, mask, "M");
+}
+function hash2(text: string, mask: number, ecl: "M" | "H"): { size: number; h: number } {
+  const { size, modules } = encodeQr(text, mask, ecl);
   let s = "";
   for (const row of modules) s += row.map((d) => (d ? "1" : "0")).join("") + "\n";
   let h = 2166136261;
@@ -22,6 +25,14 @@ describe("encodeQr (gerador local)", () => {
   });
   it("200 bytes (versão 10, com version info e 5 blocos) bate com a referência", () => {
     expect(hash("z".repeat(200), 5)).toEqual({ size: 57, h: 4286186271 });
+  });
+  // Nível H (display de mesa, com o mascote no meio): matrizes conferidas
+  // lendo a imagem gerada com um decodificador real (zxing-cpp → nível H).
+  it("nível H (versão 6) bate com a referência", () => {
+    expect(hash2("https://jurandir.app.br/bar-do-ze?local=Mesa%2012", 2, "H")).toEqual({ size: 41, h: 545314968 });
+  });
+  it("nível H (versão 10, 8 blocos) bate com a referência", () => {
+    expect(hash2("z".repeat(100), 5, "H")).toEqual({ size: 57, h: 1834754091 });
   });
   it("cresce a versão conforme o texto e recusa > versão 10", () => {
     expect(encodeQr("a").size).toBe(21);

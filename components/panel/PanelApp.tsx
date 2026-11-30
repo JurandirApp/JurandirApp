@@ -978,7 +978,6 @@ export function PanelApp({
             slug={slug}
             restName={profile.name}
             onClose={() => setQrZoom(null)}
-            onPrint={() => toast(t("toasts.qrPrint"))}
           />
         )}
         {timeline && (
