@@ -15,13 +15,16 @@ import { QrTent } from "./QrTent";
 
 type Card = { id: string; label: string; svg: string };
 
-const FIELDS: { key: QrTentTextKey; label: string }[] = [
+const FIELDS: { key: QrTentTextKey; label: string; multiline?: boolean }[] = [
   { key: "headline1", label: "tentFHeadline1" },
   { key: "headline2", label: "tentFHeadline2" },
   { key: "bubble", label: "tentFBubble" },
-  { key: "address", label: "tentFAddress" },
-  { key: "hours", label: "tentFHours" },
+  { key: "address", label: "tentFAddress", multiline: true },
+  { key: "hours", label: "tentFHours", multiline: true },
 ];
+
+// Cores rápidas pro fundo do círculo da logo.
+const LOGO_BGS = ["#ffffff", "#0f4170", "#1b1a18", "#edd8a3", "#d9363e"];
 
 /**
  * Edição do display de mesa + folha de impressão. Os campos mostram o padrão
@@ -34,12 +37,14 @@ export function QrTentStudio({
   defaults,
   estName,
   logoImg,
+  fontFamily,
 }: {
   cards: Card[];
   saved: QrTentConfig;
   defaults: Record<QrTentTextKey, string | null>;
   estName: string;
   logoImg: string | null;
+  fontFamily?: string;
 }) {
   const t = useTranslations("panel.qr");
   const [cfg, setCfg] = useState<QrTentConfig>(saved);
@@ -88,13 +93,24 @@ export function QrTentStudio({
               {FIELDS.map((f) => (
                 <label key={f.key} className="flex flex-col gap-1 text-xs font-medium text-ink/60">
                   {t(f.label)}
-                  <input
-                    value={cfg[f.key] ?? ""}
-                    maxLength={QR_TENT_LIMITS[f.key]}
-                    placeholder={defaults[f.key] ?? t("tentFEmpty")}
-                    onChange={(e) => set({ [f.key]: e.target.value } as Partial<QrTentConfig>)}
-                    className={input}
-                  />
+                  {f.multiline ? (
+                    <textarea
+                      rows={2}
+                      value={cfg[f.key] ?? ""}
+                      maxLength={QR_TENT_LIMITS[f.key]}
+                      placeholder={defaults[f.key] ?? t("tentFEmpty")}
+                      onChange={(e) => set({ [f.key]: e.target.value } as Partial<QrTentConfig>)}
+                      className={`${input} resize-none`}
+                    />
+                  ) : (
+                    <input
+                      value={cfg[f.key] ?? ""}
+                      maxLength={QR_TENT_LIMITS[f.key]}
+                      placeholder={defaults[f.key] ?? t("tentFEmpty")}
+                      onChange={(e) => set({ [f.key]: e.target.value } as Partial<QrTentConfig>)}
+                      className={input}
+                    />
+                  )}
                 </label>
               ))}
             </div>
@@ -116,6 +132,29 @@ export function QrTentStudio({
                 {t("tentFShowLogo")}
               </label>
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-ink/60">
+              {t("tentFLogoBg")}
+              {LOGO_BGS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={c}
+                  onClick={() => set({ logoBg: c })}
+                  className="h-6 w-6 rounded-full p-0"
+                  style={{
+                    background: c,
+                    border: (cfg.logoBg ?? "#ffffff") === c ? "2px solid #FF6B4A" : "1px solid rgba(20,24,33,.25)",
+                  }}
+                />
+              ))}
+              <input
+                type="color"
+                value={cfg.logoBg ?? "#ffffff"}
+                onChange={(e) => set({ logoBg: e.target.value })}
+                aria-label={t("tentFLogoBg")}
+                className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
+              />
+            </div>
             <p className="m-0 mt-2 text-[11px] text-ink/40">{t("tentLogoHint")}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
@@ -129,7 +168,14 @@ export function QrTentStudio({
               </button>
               <button
                 type="button"
-                onClick={() => set({ ...Object.fromEntries(FIELDS.map((f) => [f.key, undefined])), showLabel: true, showLogo: true })}
+                onClick={() =>
+                  set({
+                    ...Object.fromEntries(FIELDS.map((f) => [f.key, undefined])),
+                    logoBg: undefined,
+                    showLabel: true,
+                    showLogo: true,
+                  })
+                }
                 className="rounded-xl border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink/70"
               >
                 {t("tentReset")}
@@ -141,7 +187,7 @@ export function QrTentStudio({
         )}
       </div>
 
-      <div className="qr-sheet mx-auto flex max-w-[1000px] flex-wrap justify-center gap-4 print:max-w-none print:gap-0">
+      <div className="qr-sheet mx-auto flex max-w-[1000px] flex-wrap justify-center gap-4 print:max-w-none print:gap-x-[2mm] print:gap-y-0">
         {cards.map((c) => (
           <QrTent
             key={c.id}
@@ -158,6 +204,8 @@ export function QrTentStudio({
             }}
             showLabel={cfg.showLabel}
             showLogo={cfg.showLogo}
+            logoBg={cfg.logoBg}
+            fontFamily={fontFamily}
           />
         ))}
       </div>

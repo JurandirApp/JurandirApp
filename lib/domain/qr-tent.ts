@@ -19,7 +19,12 @@ export type QrTentConfig = Partial<Record<QrTentTextKey, string>> & {
   showLabel: boolean;
   /** Mostra a logo do estabelecimento no rodapé (padrão: sim). */
   showLogo: boolean;
+  /** Cor de fundo do círculo da logo ("#rrggbb"); ausente = branco. */
+  logoBg?: string;
 };
+
+/** Campos de rodapé aceitam quebra de linha (até 3 linhas). */
+const MULTILINE: ReadonlySet<QrTentTextKey> = new Set(["address", "hours"]);
 
 export const DEFAULT_QR_TENT: QrTentConfig = { showLabel: true, showLogo: true };
 
@@ -34,8 +39,19 @@ export function normalizeQrTentConfig(raw: unknown): QrTentConfig {
   for (const key of Object.keys(QR_TENT_LIMITS) as QrTentTextKey[]) {
     const v = src[key];
     if (typeof v !== "string") continue;
-    const t = v.replace(/\s+/g, " ").trim().slice(0, QR_TENT_LIMITS[key]);
+    const t = MULTILINE.has(key)
+      ? v
+          .split(/\r?\n/)
+          .map((l) => l.replace(/\s+/g, " ").trim())
+          .filter(Boolean)
+          .slice(0, 3)
+          .join("\n")
+          .slice(0, QR_TENT_LIMITS[key])
+      : v.replace(/\s+/g, " ").trim().slice(0, QR_TENT_LIMITS[key]);
     if (t) out[key] = t;
+  }
+  if (typeof src.logoBg === "string" && /^#[0-9a-f]{6}$/i.test(src.logoBg.trim())) {
+    out.logoBg = src.logoBg.trim().toLowerCase();
   }
   return out;
 }

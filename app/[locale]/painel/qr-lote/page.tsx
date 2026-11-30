@@ -9,6 +9,7 @@ import { BEACH_TYPES } from "@/lib/data/admin";
 import { formatWeekly, labelLocale, normalizeWeekly } from "@/lib/domain/schedule";
 import { QrTentStudio } from "@/components/panel/qr/QrTentStudio";
 import { normalizeQrTentConfig } from "@/lib/domain/qr-tent";
+import { Fredoka } from "next/font/google";
 import { Icon } from "@/components/ui/Icon";
 import { PrintButton } from "./PrintButton";
 
@@ -21,6 +22,9 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: "panel.qr" });
   return { title: t("batchTitle"), robots: { index: false } };
 }
+
+// Fonte do design do display (Claude Design "Cardapio QR Jurandir").
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"], display: "block" });
 
 // Dias abreviados (índice 0 = domingo) e conjunção pro horário do rodapé.
 const DAYS = {
@@ -66,8 +70,11 @@ export default async function QrLotePage({
   }));
   const days = DAYS[labelLocale(locale)];
   const week = normalizeWeekly(est.weeklyHours);
-  const hours = formatWeekly(week, { labels: [...days.labels], and: days.and, allClosed: "" }) || null;
-  const address = [est.address, est.city].filter(Boolean).join(" · ") || null;
+  const hours = tentHours(
+    formatWeekly(week, { labels: [...days.labels], and: days.and, allClosed: "" }),
+    labelLocale(locale),
+  );
+  const address = [est.address, est.city].filter(Boolean).join("\n") || null;
   const defaults = {
     headline1: t("tentHeadline1"),
     headline2: t("tentHeadline2"),
@@ -109,8 +116,25 @@ export default async function QrLotePage({
           defaults={defaults}
           estName={est.name}
           logoImg={est.logoImg}
+          fontFamily={`${fredoka.style.fontFamily}, system-ui, sans-serif`}
         />
       )}
     </div>
   );
+}
+
+/** Horário no estilo do design: "qua a dom" / "18h às 1h" (um grupo = 2 linhas;
+ *  vários grupos = uma linha cada). Vazio → null. */
+function tentHours(summary: string, loc: "pt" | "en" | "es"): string | null {
+  if (!summary) return null;
+  const to = { pt: " a ", en: " to ", es: " a " }[loc];
+  const at = { pt: " às ", en: " – ", es: " a " }[loc];
+  const groups = summary.split(" · ").map((g) => {
+    const sp = g.indexOf(" ");
+    const daysPart = sp > 0 ? g.slice(0, sp).replace("–", to) : g;
+    const timePart = sp > 0 ? g.slice(sp + 1).replace(/–/g, at) : "";
+    return { daysPart, timePart };
+  });
+  if (groups.length === 1) return [groups[0].daysPart, groups[0].timePart].filter(Boolean).join("\n");
+  return groups.map((g) => `${g.daysPart} ${g.timePart}`.trim()).join("\n");
 }

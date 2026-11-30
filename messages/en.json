@@ -473,6 +473,7 @@
       "tentFEmpty": "(empty)",
       "tentFShowLabel": "Show the table name",
       "tentFShowLogo": "Show the venue logo",
+      "tentFLogoBg": "Logo background:",
       "tentLogoHint": "The logo comes from the venue Profile.",
       "tentSave": "Save",
       "tentSaving": "Saving…",

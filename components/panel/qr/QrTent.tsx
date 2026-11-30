@@ -1,31 +1,41 @@
 /**
- * Display de mesa (A6, 105 × 148 mm) com o QR do Jurandir: marca no topo,
- * mascote, QR com o mascote no meio, chamada "Escaneie e fale com o Jurandir!",
- * balão, e rodapé escuro com endereço, horário e a LOGO DO ESTABELECIMENTO.
+ * Display de mesa com o QR do Jurandir — implementação do design
+ * "Cardapio QR Jurandir" (Claude Design), com o fundo no creme original da
+ * marca (#EDD8A3). O design tem 400 × 600 px; aqui cada px vira 0,2465 mm
+ * (98,6 × 147,9 mm), então cabem 4 por folha A4 e a tela mostra igual ao
+ * impresso. Estilos inline: não depende do Tailwind.
  *
- * Tudo em milímetros e estilos inline: a prévia na tela é igual ao impresso e
- * o componente não depende do Tailwind (renderiza em qualquer página).
- * O QR vem pronto (SVG do `lib/qr/encode` com nível H — aguenta o mascote no
- * centro cobrindo bem menos que os 30% que o nível H recupera).
+ * O QR vem pronto (SVG do `lib/qr/encode` com nível H — o mascote no centro
+ * cobre bem menos que os 30% que o nível H recupera).
  */
 
-const INK = "#141821";
-const CREAM = "#EDD8A3";
-const CORAL = "#FF6B4A";
+const CREAM = "#EDD8A3"; // fundo original do Jurandir
+const BUBBLE = "#f7edd3";
+const INK = "#1d1a16";
+const FOOTER = "#1b1a18";
+const GOLD = "#b8893a";
+const PIN = "#d9363e";
+const FOOTER_TEXT = "#f3e6c4";
+
+/** px do design → mm. */
+const u = (px: number) => `${(px * 0.2465).toFixed(3)}mm`;
 
 export type QrTentProps = {
-  /** Mesa/guarda-sol (fica pequeno no canto, pra equipe saber qual é qual). */
+  /** Mesa/guarda-sol (pequeno no canto, pra equipe saber qual é qual). */
   label: string;
   /** SVG do QR (string gerada no servidor por `qrSvg(..., { ecl: "H" })`). */
   qrSvg: string;
   estName: string;
   logoImg?: string | null;
+  /** Fundo do círculo da logo. */
+  logoBg?: string;
+  /** Endereço e horário do rodapé — `\n` quebra a linha. */
   address?: string | null;
   hours?: string | null;
   texts: { headline1: string; headline2: string; bubble: string };
-  /** Mostra o nome da mesa no canto (padrão: sim). */
+  /** Fonte do design (Fredoka) — a página passa a família carregada. */
+  fontFamily?: string;
   showLabel?: boolean;
-  /** Mostra a logo/nome do estabelecimento no rodapé (padrão: sim). */
   showLogo?: boolean;
 };
 
@@ -34,9 +44,11 @@ export function QrTent({
   qrSvg,
   estName,
   logoImg,
+  logoBg = "#ffffff",
   address,
   hours,
   texts,
+  fontFamily = "'Fredoka', system-ui, sans-serif",
   showLabel = true,
   showLogo = true,
 }: QrTentProps) {
@@ -44,279 +56,292 @@ export function QrTent({
     <div
       className="qr-tent"
       style={{
-        position: "relative",
-        width: "105mm",
-        height: "148mm",
-        boxSizing: "border-box",
+        width: u(400),
+        height: u(600),
         background: CREAM,
+        padding: u(9),
+        boxSizing: "border-box",
+        fontFamily,
         color: INK,
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        fontFamily:
-          "var(--font-display), 'Bricolage Grotesque', system-ui, sans-serif",
         breakInside: "avoid",
         pageBreakInside: "avoid",
+        WebkitPrintColorAdjust: "exact",
+        printColorAdjust: "exact",
       }}
     >
-      {/* Mesa (discreto, canto superior direito). */}
-      {showLabel && (
-        <span
-          style={{
-            position: "absolute",
-            top: "3mm",
-            right: "3.5mm",
-            fontSize: "2.6mm",
-            fontWeight: 700,
-            color: "rgba(20,24,33,.55)",
-            letterSpacing: ".02em",
-          }}
-        >
-          {label}
-        </span>
-      )}
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          border: `${u(1.5)} solid #3a3026`,
+          borderRadius: u(4),
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          overflow: "hidden",
+        }}
+      >
+        {showLabel && (
+          <span
+            style={{
+              position: "absolute",
+              top: u(8),
+              right: u(10),
+              fontSize: u(11),
+              fontWeight: 600,
+              color: "rgba(29,26,22,.55)",
+            }}
+          >
+            {label}
+          </span>
+        )}
 
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/jurandir-wordmark.svg"
-        alt="Jurandir — seu garçom digital"
-        style={{ width: "52mm", marginTop: "6mm" }}
-      />
+        <div style={{ marginTop: u(18), fontSize: u(54), fontWeight: 700, lineHeight: 0.95, letterSpacing: u(-1) }}>
+          Jurandir
+        </div>
+        <div style={{ fontSize: u(13), fontWeight: 600, letterSpacing: u(2.4), marginTop: u(2) }}>
+          SEU GARÇOM DIGITAL
+        </div>
 
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/jurandir-mascot.svg"
-        alt=""
-        style={{ height: "15mm", marginTop: "1.5mm" }}
-      />
-
-      {/* QR + riscos + mão apontando. */}
-      <div style={{ position: "relative", marginTop: "1mm" }}>
-        <Ticks side="left" />
-        <Ticks side="right" />
         <div
+          aria-hidden
           style={{
-            position: "relative",
-            width: "56mm",
-            height: "56mm",
-            background: "#fff",
-            border: `0.7mm solid ${INK}`,
-            borderRadius: "4mm",
-            padding: "1.2mm",
-            boxSizing: "border-box",
+            width: u(84),
+            height: u(74),
+            marginTop: u(6),
+            background: "url('/qr-jurandir.png') center/contain no-repeat",
           }}
-        >
-          {/* SVG gerado por lib/qr/encode (só números e atributos fixos). */}
+        />
+
+        {/* QR com os riscos dourados dos dois lados e o mascote no centro. */}
+        <div style={{ position: "relative", width: u(176), height: u(176), marginTop: u(6) }}>
+          <Tick left={-30} top={30} w={18} rot={30} />
+          <Tick left={-36} top={86} w={22} rot={0} />
+          <Tick left={-30} top={142} w={18} rot={-30} />
+          <Tick right={-30} top={30} w={18} rot={-30} />
+          <Tick right={-36} top={86} w={22} rot={0} />
+          <Tick right={-30} top={142} w={18} rot={30} />
           <div
-            style={{ width: "100%", height: "100%" }}
-            dangerouslySetInnerHTML={{ __html: qrSvg }}
-          />
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "#ffffff",
+              border: `${u(4)} solid ${INK}`,
+              borderRadius: u(16),
+              boxSizing: "border-box",
+              padding: u(9),
+            }}
+          >
+            {/* SVG gerado por lib/qr/encode (só números e atributos fixos). */}
+            <div style={{ width: "100%", height: "100%" }} dangerouslySetInnerHTML={{ __html: qrSvg }} />
+          </div>
           <div
             style={{
               position: "absolute",
               left: "50%",
               top: "50%",
-              width: "13mm",
-              height: "13mm",
+              width: u(40),
+              height: u(40),
               transform: "translate(-50%,-50%)",
-              background: "#fff",
+              background: "#ffffff",
+              borderRadius: u(6),
+              padding: u(3),
+              boxSizing: "border-box",
+            }}
+          >
+            <div
+              aria-hidden
+              style={{ width: "100%", height: "100%", background: "url('/qr-jurandir.png') center/contain no-repeat" }}
+            />
+          </div>
+        </div>
+
+        <div
+          style={{
+            marginTop: u(8),
+            fontSize: u(21),
+            fontWeight: 700,
+            lineHeight: 1.1,
+            textAlign: "center",
+            textTransform: "uppercase",
+            letterSpacing: u(0.3),
+          }}
+        >
+          {texts.headline1}
+          <br />
+          {texts.headline2}
+        </div>
+
+        {/* Balão com a mão do Jurandir apontando. */}
+        <div style={{ position: "relative", marginTop: u(8), marginLeft: u(30) }}>
+          <div
+            aria-hidden
+            style={{
+              position: "absolute",
+              left: u(-46),
+              top: "50%",
+              transform: "translateY(-50%)",
+              width: u(62),
+              height: u(44),
+              zIndex: 1,
+              background: "url('/qr-mao-jurandir.png') center/contain no-repeat",
+            }}
+          />
+          <div
+            style={{
+              border: `${u(2)} solid ${INK}`,
+              borderRadius: u(22),
+              padding: `${u(7)} ${u(20)} ${u(7)} ${u(26)}`,
+              fontSize: u(16),
+              fontWeight: 500,
+              lineHeight: 1.2,
+              textAlign: "center",
+              background: BUBBLE,
+              maxWidth: u(250),
+              textWrap: "balance",
+              boxSizing: "border-box",
+            }}
+          >
+            {texts.bubble}
+          </div>
+        </div>
+
+        {/* Rodapé: endereço · (logo) · horário. */}
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: u(72),
+            background: FOOTER,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: `0 ${u(14)}`,
+            boxSizing: "border-box",
+            color: FOOTER_TEXT,
+          }}
+        >
+          <FooterInfo text={address} icon="pin" />
+          <FooterInfo text={hours} icon="clock" />
+        </div>
+
+        {showLogo && (
+          <div
+            style={{
+              position: "absolute",
+              left: "50%",
+              bottom: u(14),
+              transform: "translateX(-50%)",
+              width: u(92),
+              height: u(92),
               borderRadius: "50%",
+              background: logoBg,
+              border: `${u(3)} solid ${FOOTER_TEXT}`,
+              boxSizing: "border-box",
+              overflow: "hidden",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/jurandir-mascot.svg" alt="" style={{ height: "11mm" }} />
+            {logoImg ? (
+              <div
+                role="img"
+                aria-label={estName}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  backgroundImage: `url("${encodeURI(logoImg)}")`,
+                  backgroundPosition: "center",
+                  backgroundSize: "contain",
+                  backgroundRepeat: "no-repeat",
+                  backgroundOrigin: "content-box",
+                  padding: `${u(16)} ${u(10)}`,
+                  boxSizing: "border-box",
+                }}
+              />
+            ) : (
+              <span
+                style={{
+                  fontWeight: 700,
+                  fontSize: estName.length > 22 ? u(9) : estName.length > 12 ? u(11.5) : u(15),
+                  lineHeight: 1.05,
+                  textAlign: "center",
+                  textTransform: "uppercase",
+                  padding: `0 ${u(9)}`,
+                  overflowWrap: "break-word",
+                  color: isDark(logoBg) ? "#ffffff" : INK,
+                }}
+              >
+                {estName}
+              </span>
+            )}
           </div>
-        </div>
-        <Hand
-          style={{
-            position: "absolute",
-            right: "-17mm",
-            top: "15mm",
-            width: "15mm",
-          }}
-        />
+        )}
       </div>
-
-      <p
-        style={{
-          margin: "3.5mm 0 0",
-          textAlign: "center",
-          fontWeight: 800,
-          fontSize: "6mm",
-          lineHeight: 1.05,
-          textTransform: "uppercase",
-          letterSpacing: "-.01em",
-        }}
-      >
-        {texts.headline1}
-        <br />
-        {texts.headline2}
-      </p>
-
-      {/* Balão com a mão apontando pra ele. */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "1.5mm",
-          marginTop: "2.5mm",
-        }}
-      >
-        <Hand flip style={{ width: "10mm" }} />
-        <div
-          style={{
-            border: `0.45mm solid ${INK}`,
-            borderRadius: "3.5mm",
-            background: "rgba(255,255,255,.35)",
-            padding: "1.4mm 3mm",
-            fontSize: "3mm",
-            lineHeight: 1.2,
-            maxWidth: "62mm",
-            textAlign: "center",
-            fontFamily:
-              "var(--font-body), 'Hanken Grotesk', system-ui, sans-serif",
-          }}
-        >
-          {texts.bubble}
-        </div>
-      </div>
-
-      {/* Rodapé escuro com endereço · logo do estabelecimento · horário. */}
-      <div
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: "17mm",
-          background: INK,
-          color: "#fff",
-          display: "grid",
-          gridTemplateColumns: "1fr 24mm 1fr",
-          alignItems: "center",
-          padding: "0 3.5mm",
-          boxSizing: "border-box",
-          fontFamily:
-            "var(--font-body), 'Hanken Grotesk', system-ui, sans-serif",
-        }}
-      >
-        <FooterInfo icon="pin" text={address} />
-        <span />
-        <FooterInfo icon="clock" text={hours} align="right" />
-      </div>
-      {showLogo && (
-        <div
-          style={{
-            position: "absolute",
-            left: "50%",
-            bottom: "4mm",
-            width: "21mm",
-            height: "21mm",
-            transform: "translateX(-50%)",
-            borderRadius: "50%",
-            border: `0.8mm solid ${CREAM}`,
-            background: logoImg ? "#fff" : CORAL,
-            overflow: "hidden",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxSizing: "border-box",
-          }}
-        >
-          {logoImg ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoImg}
-              alt={estName}
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-            />
-          ) : (
-            <span
-              style={{
-                color: "#fff",
-                fontWeight: 800,
-                fontSize:
-                  estName.length > 22
-                    ? "2.3mm"
-                    : estName.length > 12
-                      ? "2.8mm"
-                      : "3.6mm",
-                lineHeight: 1.05,
-                textAlign: "center",
-                textTransform: "uppercase",
-                padding: "0 2.2mm",
-                overflowWrap: "break-word",
-                hyphens: "auto",
-              }}
-            >
-              {estName}
-            </span>
-          )}
-        </div>
-      )}
     </div>
   );
 }
 
-function FooterInfo({
-  icon,
-  text,
-  align = "left",
-}: {
-  icon: "pin" | "clock";
-  text?: string | null;
-  align?: "left" | "right";
-}) {
+function Tick({ left, right, top, w, rot }: { left?: number; right?: number; top: number; w: number; rot: number }) {
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: "absolute",
+        ...(left != null ? { left: u(left) } : { right: u(right!) }),
+        top: u(top),
+        width: u(w),
+        height: u(3),
+        background: GOLD,
+        borderRadius: u(2),
+        transform: rot ? `rotate(${rot}deg)` : undefined,
+      }}
+    />
+  );
+}
+
+function FooterInfo({ text, icon }: { text?: string | null; icon: "pin" | "clock" }) {
   if (!text) return <span />;
-  const svg =
-    icon === "pin" ? (
-      <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden>
-        <path
-          d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"
-          fill={CORAL}
-        />
-      </svg>
-    ) : (
-      <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden>
-        <circle
-          cx="12"
-          cy="12"
-          r="9"
-          fill="none"
-          stroke={CREAM}
-          strokeWidth="2"
-        />
-        <path
-          d="M12 7v5l3 2"
-          fill="none"
-          stroke={CREAM}
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
   return (
     <div
       style={{
         display: "flex",
         alignItems: "center",
-        gap: "1.2mm",
-        flexDirection: align === "right" ? "row-reverse" : "row",
-        textAlign: align,
-        minWidth: 0,
+        gap: u(7),
+        fontSize: u(12.5),
+        fontWeight: 500,
+        lineHeight: 1.25,
+        maxWidth: u(118),
       }}
     >
-      <span style={{ width: "3.6mm", height: "3.6mm", flexShrink: 0 }}>
-        {svg}
-      </span>
-      <span
+      {icon === "pin" ? (
+        <svg width={u(18)} height={u(18)} viewBox="0 0 256 256" fill={PIN} style={{ flexShrink: 0 }} aria-hidden>
+          <path d="M128 16a88.1 88.1 0 0 0-88 88c0 75.3 80 132.2 83.4 134.6a8 8 0 0 0 9.2 0C136 236.2 216 179.3 216 104a88.1 88.1 0 0 0-88-88Zm0 56a32 32 0 1 1-32 32 32 32 0 0 1 32-32Z" />
+        </svg>
+      ) : (
+        <svg
+          width={u(18)}
+          height={u(18)}
+          viewBox="0 0 256 256"
+          fill="none"
+          stroke={FOOTER_TEXT}
+          strokeWidth="18"
+          strokeLinecap="round"
+          style={{ flexShrink: 0 }}
+          aria-hidden
+        >
+          <circle cx="128" cy="128" r="96" />
+          <path d="M128 72v56h56" />
+        </svg>
+      )}
+      <div
         style={{
-          fontSize: "2.4mm",
-          lineHeight: 1.2,
+          whiteSpace: "pre-line",
           display: "-webkit-box",
           WebkitLineClamp: 3,
           WebkitBoxOrient: "vertical",
@@ -324,73 +349,18 @@ function FooterInfo({
         }}
       >
         {text}
-      </span>
+      </div>
     </div>
   );
 }
 
-/** Três riscos de "destaque" ao lado do QR. */
-function Ticks({ side }: { side: "left" | "right" }) {
-  const left = side === "left";
-  return (
-    <svg
-      viewBox="0 0 20 30"
-      aria-hidden
-      style={{
-        position: "absolute",
-        width: "6mm",
-        top: left ? "20mm" : "4mm",
-        [left ? "left" : "right"]: "-7.5mm",
-        transform: left ? undefined : "scaleX(-1)",
-      }}
-    >
-      <g stroke={INK} strokeWidth="2.4" strokeLinecap="round">
-        <path d="M16 4 L8 0.5" />
-        <path d="M16 15 L5 15" />
-        <path d="M16 26 L8 29.5" />
-      </g>
-    </svg>
-  );
-}
-
-/** Mão de luva apontando (pra esquerda; `flip` aponta pra direita). */
-function Hand({
-  flip,
-  style,
-}: {
-  flip?: boolean;
-  style?: React.CSSProperties;
-}) {
-  return (
-    <svg
-      viewBox="0 0 64 40"
-      aria-hidden
-      style={{
-        ...style,
-        transform: flip ? "scaleX(-1)" : undefined,
-        overflow: "visible",
-      }}
-    >
-      <g
-        fill="#fff"
-        stroke={INK}
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      >
-        {/* punho */}
-        <rect x="50" y="9" width="10" height="24" rx="2.5" />
-        {/* palma com os dedos dobrados */}
-        <path d="M50 12 C44 9 36 9 31 11 L31 33 C36 35 44 35 50 31 Z" />
-        {/* indicador apontando */}
-        <path d="M33 11.5 L6 11.5 C2.5 11.5 2.5 18.5 6 18.5 L33 18.5" />
-        {/* polegar */}
-        <path d="M38 11 C38 6 44 4 47 7.5 C48.5 9.5 47 11 45 11.5" />
-      </g>
-      <g fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round">
-        <path d="M31 24 C27 24 27 30 31 30" />
-        <path d="M31 18.5 C27.5 18.5 27.5 24 31 24" />
-      </g>
-    </svg>
-  );
+/** Cor escura (pra decidir texto branco ou escuro em cima). */
+function isDark(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const r = n >> 16;
+  const g = (n >> 8) & 0xff;
+  const b = n & 0xff;
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 }

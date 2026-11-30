@@ -473,6 +473,7 @@
       "tentFEmpty": "(vacío)",
       "tentFShowLabel": "Mostrar el nombre de la mesa",
       "tentFShowLogo": "Mostrar el logo del establecimiento",
+      "tentFLogoBg": "Fondo del logo:",
       "tentLogoHint": "El logo viene del Perfil del establecimiento.",
       "tentSave": "Guardar",
       "tentSaving": "Guardando…",

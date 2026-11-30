@@ -19,6 +19,18 @@ describe("personalização do display de mesa", () => {
     expect(c).toEqual({ headline1: "Peça aqui", bubble: "x".repeat(80), showLabel: true, showLogo: false });
   });
 
+  it("endereço/horário guardam até 3 linhas; cor da logo só #rrggbb", () => {
+    const c = normalizeQrTentConfig({
+      address: "Rua A, 1 \n\n  Londrina \n PR\n extra",
+      headline1: "linha\nquebrada",
+      logoBg: "#0F4170",
+    });
+    expect(c.address).toBe("Rua A, 1\nLondrina\nPR");
+    expect(c.headline1).toBe("linha quebrada");
+    expect(c.logoBg).toBe("#0f4170");
+    expect(normalizeQrTentConfig({ logoBg: "red;background:url(x)" }).logoBg).toBeUndefined();
+  });
+
   it("texto personalizado vence o padrão; ausente cai no padrão", () => {
     const r = resolveQrTentTexts(
       { showLabel: true, showLogo: true, hours: "todo dia 18h–2h" },
