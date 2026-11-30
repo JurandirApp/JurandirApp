@@ -101,16 +101,6 @@ export function MenuScreen() {
       show: Boolean(est.instagram.handle),
     },
     {
-      key: "tel",
-      href: `tel:${est.phone.tel}`,
-      icon: "call",
-      tint: "#eef2f7",
-      fg: "#475569",
-      label: est.phone.display,
-      external: false,
-      show: Boolean(est.phone.display),
-    },
-    {
       key: "web",
       href: est.website.url,
       icon: "language",

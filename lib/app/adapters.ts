@@ -98,7 +98,9 @@ export function toAppEstablishment(e: DbEst, now = new Date(), locale: string = 
     serviceFeePct: e.serviceFeePct,
     posto: e.posto ?? "",
     ...toAppPayments(e),
-    whatsapp: e.whatsapp || "https://wa.me/5547999990000",
+    // Contato do cardápio = só WhatsApp (link wa.me). Sem WhatsApp cadastrado,
+    // usa o telefone do bar; sem nenhum, o botão some (nada de número fictício).
+    whatsapp: waLink(e.whatsapp) ?? waLink(e.phone) ?? "",
     instagram: { url: e.instagram ? `https://instagram.com/${e.instagram.replace(/^@/, "")}` : "#", handle: e.instagram ?? "" },
     phone: { tel: (e.phone ?? "").replace(/\D/g, ""), display: e.phone ?? "" },
     website: { url: e.website ? (e.website.startsWith("http") ? e.website : `https://${e.website}`) : "#" },
@@ -212,4 +214,18 @@ export function toClientOrder(o: DbOrder): ClientOrder {
     pay: o.payment ? { id: ENUM_TO_APP[o.payment.method], parc: o.payment.installments } : null,
     splits,
   };
+}
+
+/** Número/URL de WhatsApp → `https://wa.me/<dígitos>`. Aceita "(43) 99617-6666",
+ *  "+55 43 99617-6666" ou um link wa.me/api.whatsapp já pronto. Número do Brasil
+ * *  sem DDI (10–11 dígitos) ganha o 55. Menos de 10 dígitos → null. */
+export function waLink(raw: string | null | undefined): string | null {
+  const s = (raw ?? "").trim();
+  if (!s) return null;
+  if (/^https?:\/\/(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\//i.test(s)) return s;
+  let digits = s.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  // 10–11 dígitos = número local do Brasil (DDD + número; o DDD 55 também) → +55.
+  if (digits.length <= 11) digits = `55${digits}`;
+  return `https://wa.me/${digits}`;
 }
