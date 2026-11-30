@@ -88,7 +88,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
           <Icon name="open_in_new" size={14} className="ml-auto opacity-60" />
         </Link>
         <a
-          href="https://wa.me/5547999999999"
+          href="https://wa.me/5543996176666"
           target="_blank"
           rel="noreferrer"
           className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#6EE7B7]"
