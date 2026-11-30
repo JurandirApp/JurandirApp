@@ -7,7 +7,8 @@ import { qrUrl } from "@/lib/panel/helpers";
 import { qrSvg } from "@/lib/qr/encode";
 import { BEACH_TYPES } from "@/lib/data/admin";
 import { formatWeekly, labelLocale, normalizeWeekly } from "@/lib/domain/schedule";
-import { QrTent } from "@/components/panel/qr/QrTent";
+import { QrTentStudio } from "@/components/panel/qr/QrTentStudio";
+import { normalizeQrTentConfig } from "@/lib/domain/qr-tent";
 import { Icon } from "@/components/ui/Icon";
 import { PrintButton } from "./PrintButton";
 
@@ -67,10 +68,12 @@ export default async function QrLotePage({
   const week = normalizeWeekly(est.weeklyHours);
   const hours = formatWeekly(week, { labels: [...days.labels], and: days.and, allClosed: "" }) || null;
   const address = [est.address, est.city].filter(Boolean).join(" · ") || null;
-  const texts = {
+  const defaults = {
     headline1: t("tentHeadline1"),
     headline2: t("tentHeadline2"),
     bubble: t("tentBubble"),
+    address,
+    hours,
   };
 
   return (
@@ -100,20 +103,13 @@ export default async function QrLotePage({
           {beach ? t("batchEmptyBeach") : t("batchEmptyTable")}
         </p>
       ) : (
-        <div className="qr-sheet mx-auto flex max-w-[1000px] flex-wrap justify-center gap-4 print:max-w-none print:gap-0">
-          {cards.map((c) => (
-            <QrTent
-              key={c.id}
-              label={c.label}
-              qrSvg={c.svg}
-              estName={est.name}
-              logoImg={est.logoImg}
-              address={address}
-              hours={hours}
-              texts={texts}
-            />
-          ))}
-        </div>
+        <QrTentStudio
+          cards={cards}
+          saved={normalizeQrTentConfig(est.qrTent)}
+          defaults={defaults}
+          estName={est.name}
+          logoImg={est.logoImg}
+        />
       )}
     </div>
   );

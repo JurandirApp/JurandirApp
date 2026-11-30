@@ -114,6 +114,8 @@ model Establishment {
   // seguem). Vazio = cozinha sempre aberta (nunca bloqueia).
   kitchenHours      Json?
   kitchenCategories String[]        @default([])
+  // Personalização do display de mesa (QR): textos/opções — ver lib/domain/qr-tent.ts.
+  qrTent            Json?
   status         EstablishmentStatus @default(ACTIVE)
   isLive         Boolean             @default(false)
   tagline        String?

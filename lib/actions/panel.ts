@@ -2,6 +2,7 @@
 
 import { randomBytes } from "crypto";
 import { saveKitchenConfig } from "@/lib/db/kitchen";
+import { normalizeQrTentConfig, type QrTentConfig } from "@/lib/domain/qr-tent";
 import type { KitchenConfig } from "@/lib/domain/kitchen";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
@@ -721,4 +722,22 @@ export async function saveKitchenConfigAction(
   const config = await saveKitchenConfig(s.establishmentId!, hours, categories);
   revalidatePath("/painel");
   return { ok: true, config };
+}
+
+/** Personalização do display de mesa (QR) — painel → QR Codes → display.
+ *  Normaliza no servidor (campos conhecidos, limites); vazio = padrão. */
+export async function saveQrTentConfigAction(
+  raw: unknown,
+): Promise<{ ok: boolean; config?: QrTentConfig }> {
+  const s = await requireEst();
+  const config = normalizeQrTentConfig(raw);
+  try {
+    await prisma.establishment.update({
+      where: { id: s.establishmentId! },
+      data: { qrTent: config },
+    });
+    return { ok: true, config };
+  } catch {
+    return { ok: false };
+  }
 }
