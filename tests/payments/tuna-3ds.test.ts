@@ -103,8 +103,13 @@ describe("dados do navegador", () => {
 
   it("buildTunaFrontData só com browser/Accept já monta o frontData", () => {
     expect(buildTunaFrontData({ client: { acceptHeader: "*/*" }, browser: { colorDepth: 24, javaEnabled: true } })).toEqual(
-      { acceptHeader: "*/*", colorDepth: "24", javaEnabled: "Y", cookiesAccepted: true },
+      { acceptHeader: "*/*", colorDepth: "24", javaEnabled: true, cookiesAccepted: true },
     );
+    // A Tuna exige BOOLEANO em javaEnabled/javaScriptEnabled ("Y"/"N" dava 400
+    // de validação e recusava todo débito 3DS) — inclusive o false.
+    const fd = buildTunaFrontData({ browser: { colorDepth: 24, javaEnabled: false, javaScriptEnabled: true } });
+    expect(fd?.javaEnabled).toBe(false);
+    expect(fd?.javaScriptEnabled).toBe(true);
     expect(buildTunaFrontData({ browser: { colorDepth: "24" } })).toBeUndefined();
   });
 });

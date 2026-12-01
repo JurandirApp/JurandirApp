@@ -1400,7 +1400,7 @@ describe("frontData (Device Fingerprint) no Init", () => {
     }
   });
 
-  it("browser + Accept vão no frontData como strings (Java/JS em Y/N); lixo some", async () => {
+  it("browser + Accept vão no frontData (números como texto, Java/JS booleanos); lixo some", async () => {
     const fn = seq([initOk()]);
     await tunaProvider.createCardTokenPayment!(
       card({
@@ -1431,8 +1431,8 @@ describe("frontData (Device Fingerprint) no Init", () => {
       screenHeight: "864",
       screenWidth: "1536",
       timeDifference: "180",
-      javaEnabled: "N",
-      javaScriptEnabled: "Y",
+      javaEnabled: false,
+      javaScriptEnabled: true,
     });
   });
 

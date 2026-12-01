@@ -106,20 +106,20 @@ export type TunaFrontData = {
   origin?: "WEBSITE" | "MOBILE";
   ipAddress?: string;
   userAgent?: string;
-  /** Campos do navegador recomendados pela doc do 3DS — a Tuna usa strings
-   *  (números como texto; Java/JS como "Y"/"N"). */
+  /** Campos do navegador recomendados pela doc do 3DS: números como TEXTO,
+   *  Java/JS como BOOLEANO (a Tuna recusa "Y"/"N" com 400 de validação em
+   *  `frontData.javaEnabled` — todo débito 3DS falhava antes de 01/12/2026). */
   acceptHeader?: string;
   acceptLanguage?: string;
   colorDepth?: string;
   screenHeight?: string;
   screenWidth?: string;
   timeDifference?: string;
-  javaEnabled?: "Y" | "N";
-  javaScriptEnabled?: "Y" | "N";
+  javaEnabled?: boolean;
+  javaScriptEnabled?: boolean;
   cookiesAccepted: true;
 };
 
-const yn = (v: boolean | undefined): "Y" | "N" | undefined => (v === undefined ? undefined : v ? "Y" : "N");
 
 /** Monta o `frontData`; revalida tudo (id da sessão, IP, UA, Accept, dados
  *  do navegador) e devolve undefined quando não sobra nada útil — aí o Init vai
@@ -141,8 +141,8 @@ export function buildTunaFrontData(o: {
   const origin = o.client?.origin === "WEBSITE" || o.client?.origin === "MOBILE" ? o.client.origin : undefined;
   const num = (k: "colorDepth" | "screenHeight" | "screenWidth" | "timeDifference") =>
     b?.[k] !== undefined ? { [k]: String(b[k]) } : {};
-  const java = yn(b?.javaEnabled);
-  const js = yn(b?.javaScriptEnabled);
+  const java = b?.javaEnabled;
+  const js = b?.javaScriptEnabled;
   return {
     ...(sessionId ? { sessionId } : {}),
     ...(origin ? { origin } : {}),
@@ -154,8 +154,8 @@ export function buildTunaFrontData(o: {
     ...num("screenHeight"),
     ...num("screenWidth"),
     ...num("timeDifference"),
-    ...(java ? { javaEnabled: java } : {}),
-    ...(js ? { javaScriptEnabled: js } : {}),
+    ...(java !== undefined ? { javaEnabled: java } : {}),
+    ...(js !== undefined ? { javaScriptEnabled: js } : {}),
     cookiesAccepted: true,
   };
 }
