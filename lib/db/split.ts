@@ -6,7 +6,16 @@ import { toAppPayments } from "@/lib/app/adapters";
 import { getProviderByName, resolveGateway, resolveWalletGateway } from "@/lib/payments";
 import type { CardPaymentResult, CardTokenPaymentInput, PaymentClientInfo } from "@/lib/payments/types";
 import { isDefiniteGatewayFailure } from "@/lib/payments/gateway-errors";
-import { TunaError, tunaErrorDiagnostics, tunaSafeMessage } from "@/lib/payments/tuna";
+import {
+  buildTunaCustomer,
+  createTunaSession,
+  ensureTunaMode,
+  TunaError,
+  tunaErrorDiagnostics,
+  tunaSafeMessage,
+  tunaTokenUrl,
+} from "@/lib/payments/tuna";
+import { getTunaCardsEnabled } from "./settings";
 import { reconcileOrder } from "./payments";
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -93,6 +102,90 @@ export async function getShareView(code: string): Promise<ShareView | null> {
 
 // ---- Pagar uma parte -------------------------------------------------------
 
+type ShareChargeRow = { gatewayChargeId: string | null; provider: string | null; method: string | null };
+
+/** Estado no gateway da última cobrança da parte (só leitura). Erro → "pending":
+ *  sem saber, nunca arrisca cobrar duas vezes. */
+async function prevChargeStatus(
+  share: ShareChargeRow,
+  est: Parameters<typeof resolveGateway>[0],
+): Promise<"paid" | "pending" | "failed"> {
+  if (!share.gatewayChargeId) return "pending";
+  try {
+    return await getProviderByName((share.provider as never) ?? resolveGateway(est, "PIX")).getChargeStatus(
+      est as never,
+      share.gatewayChargeId,
+      { debit: share.method === "DEBIT" },
+    );
+  } catch {
+    return "pending";
+  }
+}
+
+const findShare = (code: string) =>
+  prisma.splitShare.findUnique({ where: { code }, include: { order: { include: { establishment: true } } } });
+
+export type ShareSessionResult =
+  | { ok: true; sessionId: string; tokenUrl: string }
+  | { ok: false; error: "notFound" | "closed" | "alreadyPaid" | "inPayment" | "notTuna" | "cardsDisabled" };
+
+/**
+ * Sessão de tokenização da Tuna para pagar UMA parte com cartão (o navegador/app
+ * manda o cartão direto pra Tuna). O customer é o da PRÓXIMA cobrança desta
+ * parte (`shareReference` com a tentativa atual) — o mesmo que
+ * `payShareByCode` vai usar. Não cobra nem trava nada.
+ */
+export async function openShareCardSession(code: string, method: "credit" | "debit"): Promise<ShareSessionResult> {
+  const share = await findShare(code);
+  if (!share) return { ok: false, error: "notFound" };
+  const order = share.order;
+  if (order.status !== "AWAITING_PAYMENT") return { ok: false, error: "closed" };
+  if (share.paid) return { ok: false, error: "alreadyPaid" };
+  const est = order.establishment;
+  if (resolveGateway(est, method === "credit" ? "CREDIT" : "DEBIT") !== "TUNA") return { ok: false, error: "notTuna" };
+  if (!(await getTunaCardsEnabled())) return { ok: false, error: "cardsDisabled" };
+  if (share.gatewayChargeId) {
+    const prev = await prevChargeStatus(share, est);
+    if (prev === "paid") {
+      await reconcileOrder(order.id);
+      return { ok: false, error: "alreadyPaid" };
+    }
+    if (prev === "pending") return { ok: false, error: "inPayment" };
+  } else if (share.payingUntil && share.payingUntil.getTime() > Date.now()) {
+    return { ok: false, error: "inPayment" };
+  }
+  const mode = await ensureTunaMode();
+  const customer = buildTunaCustomer(shareReference(order.code, share.personIndex, share.attempt ?? 0), {}, mode);
+  const sessionId = await createTunaSession({ id: customer.id, email: customer.email });
+  return { ok: true, sessionId, tokenUrl: tunaTokenUrl() };
+}
+
+/** Desfecho da cobrança da parte (ex.: depois do desafio 3DS). Só consulta —
+ *  nunca cobra. Pago no gateway → confirma o pedido (reconcileOrder). */
+export async function shareChargeStatus(code: string): Promise<"paid" | "pending" | "failed"> {
+  const share = await findShare(code);
+  if (!share) return "pending";
+  if (share.paid) return "paid";
+  if (!share.gatewayChargeId) return "pending";
+  const st = await prevChargeStatus(share, share.order.establishment);
+  if (st === "paid") await reconcileOrder(share.order.id);
+  return st;
+}
+
+/** Visão da parte depois de reconciliar a cobrança aberta (Pix pago sem webhook
+ *  ainda, cartão confirmado). Falha na reconciliação não impede a leitura. */
+export async function refreshShareView(code: string): Promise<ShareView | null> {
+  const share = await findShare(code);
+  if (share && !share.paid && share.gatewayChargeId && share.order.status === "AWAITING_PAYMENT") {
+    try {
+      await reconcileOrder(share.orderId);
+    } catch {
+      /* a leitura segue com o último estado conhecido */
+    }
+  }
+  return getShareView(code);
+}
+
 export type SharePayInput =
   | { method: "pix" }
   | {
@@ -167,16 +260,7 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
   // cartão (`openShareCardSession`) usar o mesmo customer.
   let prevFailed = false;
   if (share.gatewayChargeId) {
-    let prev: "paid" | "pending" | "failed";
-    try {
-      prev = await getProviderByName(share.provider ?? resolveGateway(order.establishment, "PIX")).getChargeStatus(
-        order.establishment,
-        share.gatewayChargeId,
-        { debit: share.method === "DEBIT" },
-      );
-    } catch {
-      prev = "pending"; // sem saber o estado, não arrisca cobrar duas vezes
-    }
+    const prev = await prevChargeStatus(share, order.establishment);
     if (prev === "paid") {
       await reconcileOrder(order.id);
       return { status: "paid", error: "alreadyPaid" };

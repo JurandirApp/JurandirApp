@@ -1,4 +1,4 @@
-import { getShareView } from "@/lib/db/split";
+import { refreshShareView } from "@/lib/db/split";
 
 export const dynamic = "force-dynamic";
 
@@ -13,12 +13,12 @@ export async function OPTIONS(): Promise<Response> {
 }
 
 /** GET /api/public/split/<code> — dados públicos de uma parte da conta dividida
- *  (valor, itens, andamento, métodos aceitos). 404 se o código não existe. */
+ *  (valor, itens, andamento, métodos aceitos) — reconcilia a cobrança aberta antes. 404 se não existe. */
 export async function GET(_req: Request, ctx: { params: Promise<{ code: string }> }): Promise<Response> {
   const { code } = await ctx.params;
   const clean = String(code ?? "").trim().toUpperCase();
   if (!/^[A-Z2-9]{6}$/.test(clean)) return Response.json({ error: "notFound" }, { status: 404, headers: CORS });
-  const view = await getShareView(clean);
+  const view = await refreshShareView(clean);
   if (!view) return Response.json({ error: "notFound" }, { status: 404, headers: CORS });
   return Response.json({ share: view }, { headers: { ...CORS, "Cache-Control": "no-store" } });
 }
