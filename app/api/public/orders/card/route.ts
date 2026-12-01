@@ -5,10 +5,8 @@ import { payOrderWithCardToken, resolveChargeableOrder } from "@/lib/db/payments
 import { orderCreateSchema } from "@/lib/validation";
 import { toClientOrder } from "@/lib/app/adapters";
 import { TunaError, tunaSafeMessage } from "@/lib/payments/tuna";
-import { clientInfoFromHeaders, sanitizeDeviceSessionId } from "@/lib/payments/tuna-fingerprint";
-import { sanitizeDeviceKey } from "@/lib/payments/tuna-cards";
-import { parseTunaThreeDs, sanitizeTunaBrowserInfo } from "@/lib/payments/tuna-3ds";
-import type { CardTokenPaymentInput } from "@/lib/payments/types";
+import { clientInfoFromHeaders } from "@/lib/payments/tuna-fingerprint";
+import { parseTunaCardExtras as parseTuna } from "@/lib/payments/tuna-card-input";
 
 export const dynamic = "force-dynamic";
 
@@ -20,33 +18,6 @@ const CORS: Record<string, string> = {
 
 export async function OPTIONS(): Promise<Response> {
   return new Response(null, { status: 204, headers: CORS });
-}
-
-/** Campos opcionais da Tuna. Só vale com `sessionId` string não-vazia; `brand`
- *  só string; `threeDs` só com `referenceId` E `transactionId` não-vazios
- *  (`code` só no formato `[A-Za-z0-9_-]{8,50}`, senão some); `browser` (dados
- *  do navegador pro 3DS) campo a campo; `deviceSessionId` (Device
- *  Fingerprint) e `deviceKey` (chave do aparelho, cartões salvos) só no formato
- *  aceito — senão somem. */
-function parseTuna(raw: unknown): CardTokenPaymentInput["tuna"] {
-  if (!raw || typeof raw !== "object") return undefined;
-  const t = raw as Record<string, unknown>;
-  const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-  const sessionId = s(t.sessionId);
-  if (!sessionId) return undefined;
-  const brand = s(t.brand);
-  const threeDs = parseTunaThreeDs(t.threeDs);
-  const browser = sanitizeTunaBrowserInfo(t.browser);
-  const deviceSessionId = sanitizeDeviceSessionId(t.deviceSessionId);
-  const deviceKey = sanitizeDeviceKey(t.deviceKey);
-  return {
-    sessionId,
-    ...(brand ? { brand } : {}),
-    ...(deviceSessionId ? { deviceSessionId } : {}),
-    ...(deviceKey ? { deviceKey } : {}),
-    ...(threeDs ? { threeDs } : {}),
-    ...(browser ? { browser } : {}),
-  };
 }
 
 /**
