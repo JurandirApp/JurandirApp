@@ -53,8 +53,22 @@ export const orderCreateSchema = z.object({
     }),
     z.object({
       kind: z.literal("split"),
+      // Sem `mode` = formato antigo (partes iguais, Pix gerado na criação).
+      // Com `mode` = conta dividida flexível: cada parte tem valor/itens e é
+      // cobrada sob demanda pelo link (docs/superpowers/specs/2026-12-01-...).
+      mode: z.enum(["EQUAL", "AMOUNTS", "ITEMS"]).optional(),
       shares: z
-        .array(z.object({ method: z.nativeEnum(PaymentMethod).nullable() }))
+        .array(
+          z.object({
+            method: z.nativeEnum(PaymentMethod).nullable().optional(),
+            label: z.string().trim().max(30).optional(),
+            amount: z.number().positive().optional(),
+            items: z
+              .array(z.object({ itemIndex: z.number().int().min(0), units: z.number().int().positive() }))
+              .max(100)
+              .optional(),
+          }),
+        )
         .min(2)
         .max(8),
     }),

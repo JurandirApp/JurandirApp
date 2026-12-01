@@ -12,6 +12,9 @@ import { orderCreateSchema, type OrderCreateInput } from "../validation";
 import { getProvider, resolveGateway, type PixCharge } from "@/lib/payments";
 import { enqueuePrintJob } from "./print";
 import { allSharesCharged } from "@/lib/app/split";
+import { createHash, randomBytes } from "node:crypto";
+import { newShareCode, planSplit } from "../domain/split-plan";
+import { OrderError } from "@/lib/domain/order-errors";
 
 export { OrderError, isClosedError } from "@/lib/domain/order-errors";
 
@@ -45,8 +48,25 @@ export async function createOrder(input: OrderCreateInput) {
   const code = await uniqueCode();
 
   const payment = data.payment;
-  const amounts =
-    payment.kind === "split" ? splitShares(total, payment.shares.length) : [];
+  // Conta dividida flexível (`mode` presente): valores livres/por item/igual,
+  // partes cobradas sob demanda pelo link — nada é cobrado aqui.
+  const flexMode = payment.kind === "split" ? payment.mode : undefined;
+  let amounts: number[] = [];
+  if (payment.kind === "split") {
+    if (flexMode) {
+      const plan = planSplit({
+        mode: flexMode,
+        total,
+        subtotal,
+        items: data.items.map((i) => ({ qty: i.qty, unitPrice: i.unitPrice })),
+        shares: payment.shares,
+      });
+      if (!plan.ok) throw new OrderError(`split_${plan.error}`);
+      amounts = plan.amounts;
+    } else {
+      amounts = splitShares(total, payment.shares.length);
+    }
+  }
   // Comissão da plataforma também na conta dividida: cada Pix leva a sua fatia
   // proporcional (soma = platformFee do pedido); o bar recebe parte − fatia.
   const shareFees = payment.kind === "split" ? splitPlatformFee(platformFee, amounts) : [];
@@ -68,7 +88,9 @@ export async function createOrder(input: OrderCreateInput) {
   const isCardGateway =
     payment.kind === "full" &&
     (payment.method === "CREDIT" || payment.method === "DEBIT");
-  const isSplit = payment.kind === "split";
+  // Só o split ANTIGO gera os Pix na criação; o flexível cobra pelo link.
+  const isSplit = payment.kind === "split" && !flexMode;
+  const isFlexSplit = payment.kind === "split" && Boolean(flexMode);
   const useGateway = isPixGateway || isCardGateway || isHostedPix;
   const splitProvider = isSplit ? resolveGateway(est, "PIX") : null;
 
@@ -114,9 +136,17 @@ export async function createOrder(input: OrderCreateInput) {
     }
   }
 
+  // Flexível: códigos dos links (únicos) + token de quem abriu (só o hash no banco).
+  let shareCodes: string[] = [];
+  let splitOwnerToken: string | undefined;
+  if (isFlexSplit) {
+    shareCodes = await uniqueShareCodes(amounts.length);
+    splitOwnerToken = randomBytes(24).toString("base64url");
+  }
+
   // Split fica AWAITING até todas as partes caírem (reconcile).
   const status =
-    useGateway || isSplit ? OrderStatus.AWAITING_PAYMENT : OrderStatus.IN_PRODUCTION;
+    useGateway || isSplit || isFlexSplit ? OrderStatus.AWAITING_PAYMENT : OrderStatus.IN_PRODUCTION;
 
   const created = await prisma.order.create({
     data: {
@@ -164,7 +194,29 @@ export async function createOrder(input: OrderCreateInput) {
               },
             },
           }
-        : {
+        : isFlexSplit && payment.kind === "split"
+          ? {
+              splitMode: flexMode,
+              splitOwnerTokenHash: createHash("sha256").update(splitOwnerToken as string).digest("hex"),
+              splitDeadline: new Date(Date.now() + SPLIT_DEADLINE_MIN * 60_000),
+              splitGraceUntil: new Date(Date.now() + (SPLIT_DEADLINE_MIN + SPLIT_GRACE_MIN) * 60_000),
+              splitShares: {
+                create: payment.shares.map((s, idx) => ({
+                  personIndex: idx,
+                  amount: amounts[idx],
+                  platformFee: shareFees[idx],
+                  label: s.label || null,
+                  code: shareCodes[idx],
+                  items: s.items && s.items.length > 0 ? (s.items as Prisma.InputJsonValue) : Prisma.JsonNull,
+                  method: null,
+                  paid: false,
+                  paidAt: null,
+                  provider: null,
+                  gatewayChargeId: null,
+                })),
+              },
+            }
+          : {
             splitShares: {
               create: payment.shares.map((_s, idx) => ({
                 personIndex: idx,
@@ -183,7 +235,25 @@ export async function createOrder(input: OrderCreateInput) {
     include: ORDER_INCLUDE,
   });
   if (created.status === OrderStatus.IN_PRODUCTION) await enqueuePrintJob(created.id);
-  return created;
+  // Token de quem abriu a conta dividida: só vai na resposta (o app guarda pra
+  // editar os valores); no banco fica o hash.
+  return splitOwnerToken ? Object.assign(created, { splitOwnerToken }) : created;
+}
+
+/** Prazo da conta dividida flexível (decisão do desenho: 20 min + 10 de extra). */
+export const SPLIT_DEADLINE_MIN = 20;
+export const SPLIT_GRACE_MIN = 10;
+
+/** `n` códigos de link distintos entre si e ainda não usados no banco. */
+async function uniqueShareCodes(n: number): Promise<string[]> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const codes = new Set<string>();
+    while (codes.size < n) codes.add(newShareCode());
+    const list = [...codes];
+    const taken = await prisma.splitShare.findMany({ where: { code: { in: list } }, select: { code: true } });
+    if (taken.length === 0) return list;
+  }
+  throw new Error("split: não foi possível gerar códigos únicos");
 }
 
 /** Mark a friend's share paid; when all shares are paid the order goes to production. */
