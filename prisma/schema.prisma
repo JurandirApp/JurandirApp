@@ -285,6 +285,12 @@ model Order {
   clientId        String?
   // Assinatura de notificação do navegador (site) pro aviso "cozinha finalizando".
   webPush         Json?
+  // Conta dividida flexível: modo (EQUAL | AMOUNTS | ITEMS), hash do token de
+  // quem abriu (edita valores) e prazos (Etapa 4: avisar / estornar).
+  splitMode           String?
+  splitOwnerTokenHash String?
+  splitDeadline       DateTime?
+  splitGraceUntil     DateTime?
   note            String?
   subtotal        Decimal       @db.Decimal(10, 2)
   platformFee     Decimal       @db.Decimal(10, 2)
@@ -423,6 +429,16 @@ model SplitShare {
   gatewayChargeId String?
   pixPayload      String?
   pixQrImage      String?
+  // Conta dividida flexível (2026-12): valor livre/por item, link público por
+  // parte, qualquer método. Ver docs/superpowers/specs/2026-12-01-conta-dividida-flexivel-design.md
+  label        String? // apelido ("João", "Pessoa 2")
+  code         String? @unique // código público do link /pagar/<code>
+  items        Json? // modo por item: [{ itemIndex, units }]
+  platformFee  Decimal? @db.Decimal(10, 2) // fatia da taxa do Jurandir desta parte
+  payingUntil  DateTime? // trava "em pagamento" (anti cobrança dupla); expira
+  cardMask     String?
+  refundedAt   DateTime?
+  refundStatus String?
 
   @@unique([orderId, personIndex])
 }
