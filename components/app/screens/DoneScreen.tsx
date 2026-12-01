@@ -7,9 +7,10 @@ import { money } from "@/lib/panel/helpers";
 import { paidAmount, type ClientOrder } from "@/lib/app/helpers";
 import { useApp } from "../context";
 import { SplitSharesPix } from "../SplitSharesPix";
+import { KitchenPushOptIn } from "../KitchenPushOptIn";
 
 export function DoneScreen() {
-  const { lastOrder, loc, goMyOrders, goMenu } = useApp();
+  const { lastOrder, loc, goMyOrders, goMenu, pushKey, kitchenClosesIn } = useApp();
   const t = useTranslations("app");
   const tPay = useTranslations("app.pay");
   const L = lastOrder!;
@@ -206,6 +207,10 @@ export function DoneScreen() {
       >
         {inc && isSplit ? t("doneBtnComplete") : t("doneBtnOrders")}
       </button>
+      {/* Aviso "cozinha finalizando" mesmo com a página fechada (navegador). */}
+      {pushKey && L.dbId && kitchenClosesIn != null && !expired && (
+        <KitchenPushOptIn orderId={L.dbId} pushKey={pushKey} />
+      )}
       <button
         type="button"
         onClick={goMenu}

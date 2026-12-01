@@ -1,3 +1,4 @@
+import { qstashConfigured } from "@/lib/push/qstash";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -73,6 +74,12 @@ export default async function ClientAppPage({
       popularNames={popularNames}
       paidReturn={!preview && Boolean(paid)}
       preview={preview}
+      pushKey={pushReady() ? (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null) : null}
     />
   );
+}
+
+/** Aviso da cozinha por notificação do navegador: só com VAPID + QStash configurados. */
+function pushReady(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && qstashConfigured());
 }

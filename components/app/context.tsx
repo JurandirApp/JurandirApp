@@ -36,6 +36,9 @@ export interface AppValue {
   kitchenLabel?: string;
   /** Minutos até a cozinha fechar (null quando não fecha em breve). */
   kitchenClosesIn: number | null;
+  /** Chave pública VAPID quando o aviso por notificação do navegador está
+   *  ligado no servidor (VAPID + QStash); null = desligado. */
+  pushKey: string | null;
 
   // Navigation
   step: Step;

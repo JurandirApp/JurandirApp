@@ -283,6 +283,8 @@ model Order {
   customerName    String?
   customerPhone   String?
   clientId        String?
+  // Assinatura de notificação do navegador (site) pro aviso "cozinha finalizando".
+  webPush         Json?
   note            String?
   subtotal        Decimal       @db.Decimal(10, 2)
   platformFee     Decimal       @db.Decimal(10, 2)

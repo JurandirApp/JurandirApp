@@ -61,6 +61,7 @@ export function ClientApp({
   wallets,
   kitchen = null,
   preview = false,
+  pushKey = null,
 }: {
   est: AppEstablishment;
   menu: MenuItem[];
@@ -76,6 +77,8 @@ export function ClientApp({
   /** Modo visualização do estabelecimento (?preview=1 validado no servidor):
    *  navega como o cliente, mas nenhuma ação de pagamento/pedido roda. */
   preview?: boolean;
+  /** Chave pública VAPID (aviso da cozinha por notificação); null = desligado. */
+  pushKey?: string | null;
 }) {
   const t = useTranslations("app");
   const locale = useLocale();
@@ -697,6 +700,7 @@ export function ClientApp({
       popularNames,
       menu,
       kitchenOpen,
+      pushKey,
       kitchenLabel,
       kitchenClosesIn,
 
@@ -811,7 +815,7 @@ export function ClientApp({
   }, [
     est, wallets, beach, loc, spotFromQr, spots, popularNames, menu, step, cart, cartOpen, cat, sub, query, custName, note,
     mode, selPay, parc, people, paid, paying, myOrders, lastOrder, exp, toast,
-    storageKey, pendingKey, t, kitchenOpen, kitchenLabel, kitchenClosesIn, preview,
+    storageKey, pendingKey, t, kitchenOpen, kitchenLabel, kitchenClosesIn, preview, pushKey,
   ]);
 
   return (
