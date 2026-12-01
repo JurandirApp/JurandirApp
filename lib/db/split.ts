@@ -122,7 +122,7 @@ export type SharePayResult = {
 /** Trava "em pagamento": cartão/carteira (o tempo de uma cobrança + 3DS) e Pix
  *  (até o QR vencer — enquanto isso a mesma parte devolve o MESMO QR, nunca
  *  um segundo Pix que poderia ser pago junto). */
-const LOCK_CARD_MS = 3 * 60_000;
+const LOCK_CARD_MS = 10 * 60_000; // cobre a confirmação no app do banco (3DS)
 const LOCK_PIX_MS = 15 * 60_000;
 
 /**
@@ -153,6 +153,30 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
     return { status: "pending", pix: { payload: share.pixPayload, qrImage: share.pixQrImage ?? "" } };
   }
 
+  // Já houve tentativa nesta parte: antes de cobrar de novo, olha a anterior.
+  // Paga → confirma; em andamento (ex.: confirmação do banco demorando) → não
+  // cobra outra; falhou/venceu → nova cobrança com referência NOVA (a Tuna
+  // identifica o pagamento pela referência e reaproveitaria o anterior).
+  let retrySuffix = "";
+  if (share.gatewayChargeId) {
+    let prev: "paid" | "pending" | "failed";
+    try {
+      prev = await getProviderByName(share.provider ?? resolveGateway(order.establishment, "PIX")).getChargeStatus(
+        order.establishment,
+        share.gatewayChargeId,
+        { debit: share.method === "DEBIT" },
+      );
+    } catch {
+      prev = "pending"; // sem saber o estado, não arrisca cobrar duas vezes
+    }
+    if (prev === "paid") {
+      await reconcileOrder(order.id);
+      return { status: "paid", error: "alreadyPaid" };
+    }
+    if (prev === "pending") return { status: "pending", error: "inPayment" };
+    retrySuffix = `-${newShareCode().slice(0, 4)}`;
+  }
+
   const lock = await prisma.splitShare.updateMany({
     where: { id: share.id, paid: false, OR: [{ payingUntil: null }, { payingUntil: { lt: new Date(now) } }] },
     data: { payingUntil: new Date(now + (input.method === "pix" ? LOCK_PIX_MS : LOCK_CARD_MS)) },
@@ -160,7 +184,7 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
   if (lock.count === 0) return { status: "pending", error: "inPayment" };
 
   const est = order.establishment;
-  const reference = `${order.code}-P${share.personIndex + 1}`;
+  const reference = `${order.code}-P${share.personIndex + 1}${retrySuffix}`;
   const total = Number(share.amount);
   const platformFee = Number(share.platformFee ?? 0);
   const description = `Pedido ${order.code} — parte ${share.personIndex + 1}`;

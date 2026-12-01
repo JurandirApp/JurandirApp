@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   createPixCharge: vi.fn(),
   createCardTokenPayment: vi.fn(),
   createWalletPayment: vi.fn(),
+  getChargeStatus: vi.fn(),
   reconcileOrder: vi.fn(),
 }));
 vi.mock("@/lib/db/prisma", () => ({
@@ -23,6 +24,7 @@ vi.mock("@/lib/payments", () => ({
     createPixCharge: m.createPixCharge,
     createCardTokenPayment: m.createCardTokenPayment,
     createWalletPayment: m.createWalletPayment,
+    getChargeStatus: m.getChargeStatus,
   }),
 }));
 vi.mock("@/lib/db/payments", () => ({ reconcileOrder: m.reconcileOrder }));
@@ -130,5 +132,32 @@ describe("payShareByCode — cobrar uma parte", () => {
     expect((await payShareByCode("BBBBBB", { method: "pix" })).error).toBe("closed");
     m.shareFind.mockResolvedValueOnce(null);
     expect((await payShareByCode("ZZZZZZ", { method: "pix" })).error).toBe("notFound");
+  });
+
+  // Revisão final: parte que JÁ teve uma tentativa de cobrança.
+  it("tentativa anterior ainda em andamento (3DS demorado): não cobra de novo → inPayment", async () => {
+    m.shareFind.mockResolvedValue(share({ gatewayChargeId: "c-old", provider: "TUNA", method: "DEBIT" }));
+    m.getChargeStatus.mockResolvedValue("pending");
+    const r = await payShareByCode("BBBBBB", { method: "credit", cardToken: "tok" });
+    expect(r.error).toBe("inPayment");
+    expect(m.createCardTokenPayment).not.toHaveBeenCalled();
+  });
+
+  it("tentativa anterior já paga: confirma (reconcileOrder) e não cobra de novo", async () => {
+    m.shareFind.mockResolvedValue(share({ gatewayChargeId: "c-old", provider: "TUNA", method: "CREDIT" }));
+    m.getChargeStatus.mockResolvedValue("paid");
+    const r = await payShareByCode("BBBBBB", { method: "credit", cardToken: "tok" });
+    expect(r.error).toBe("alreadyPaid");
+    expect(m.reconcileOrder).toHaveBeenCalledWith("o1");
+    expect(m.createCardTokenPayment).not.toHaveBeenCalled();
+  });
+
+  it("tentativa anterior falhou/venceu (ex.: Pix vencido → cartão): cobra com referência NOVA", async () => {
+    m.shareFind.mockResolvedValue(share({ gatewayChargeId: "pix-old", provider: "TUNA", method: "PIX", pixPayload: "x", payingUntil: null }));
+    m.getChargeStatus.mockResolvedValue("failed");
+    m.createCardTokenPayment.mockResolvedValue({ chargeId: "c2", status: "paid" });
+    await payShareByCode("BBBBBB", { method: "credit", cardToken: "tok" });
+    const ref = m.createCardTokenPayment.mock.calls[0][0].reference as string;
+    expect(ref).toMatch(/^PED-AAAA-P2-[A-Z2-9]{4}$/);
   });
 });
