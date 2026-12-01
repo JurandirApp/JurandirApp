@@ -8,6 +8,10 @@ import type { CardPaymentResult, CardTokenPaymentInput, PaymentClientInfo } from
 import { isDefiniteGatewayFailure } from "@/lib/payments/gateway-errors";
 import { TunaError, tunaErrorDiagnostics, tunaSafeMessage } from "@/lib/payments/tuna";
 import { reconcileOrder } from "./payments";
+import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { newShareCode, planSplit, type SharePlanInput, type SplitMode, type SplitPlanError } from "@/lib/domain/split-plan";
+import { splitPlatformFee } from "@/lib/domain/pricing";
 
 /** O que a página pública da parte (`/pagar/<code>`) mostra. Sem dados de quem
  *  abriu (nome/telefone) e sem tokens. */
@@ -253,4 +257,81 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
     console.warn("[split] cobranca incerta", order.code, share.personIndex + 1);
     return { status: "pending" };
   }
+}
+
+// ---- Quem abriu edita os valores ---------------------------------------------
+
+/**
+ * Quem abriu a conta muda os valores/itens das partes — só com o token dele e
+ * só enquanto NENHUMA parte tem pagamento (pago, cobrança criada ou em
+ * pagamento). Mantém os códigos das partes que continuam (`personIndex`), cria
+ * as novas com código novo e apaga as que sobraram.
+ */
+export async function editSplitShares(
+  orderId: string,
+  ownerToken: string,
+  shares: SharePlanInput[],
+): Promise<{ ok: true } | { ok: false; error: "forbidden" | "started" | SplitPlanError }> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { items: true, splitShares: true },
+  });
+  if (!order || !order.splitOwnerTokenHash || !order.splitMode) return { ok: false, error: "forbidden" };
+  const hash = createHash("sha256").update(String(ownerToken ?? "")).digest("hex");
+  if (hash !== order.splitOwnerTokenHash) return { ok: false, error: "forbidden" };
+  const now = Date.now();
+  const started =
+    order.status !== "AWAITING_PAYMENT" ||
+    order.splitShares.some((s) => s.paid || s.gatewayChargeId || (s.payingUntil && s.payingUntil.getTime() > now));
+  if (started) return { ok: false, error: "started" };
+
+  const plan = planSplit({
+    mode: order.splitMode as SplitMode,
+    total: Number(order.total),
+    subtotal: Number(order.subtotal),
+    items: order.items.map((i) => ({ qty: i.qty, unitPrice: Number(i.unitPrice) })),
+    shares,
+  });
+  if (!plan.ok) return { ok: false, error: plan.error };
+  const fees = splitPlatformFee(Number(order.platformFee), plan.amounts);
+
+  const existing = [...order.splitShares].sort((a, b) => a.personIndex - b.personIndex);
+  const extra = Math.max(0, shares.length - existing.length);
+  const newCodes = extra > 0 ? await freshCodes(extra) : [];
+  const fieldsOf = (i: number) => ({
+    amount: plan.amounts[i],
+    platformFee: fees[i],
+    label: shares[i].label || null,
+    items: shares[i].items && shares[i].items!.length > 0 ? (shares[i].items as Prisma.InputJsonValue) : Prisma.JsonNull,
+  });
+
+  const ops: Prisma.PrismaPromise<unknown>[] = [];
+  shares.forEach((_s, i) => {
+    if (i < existing.length) {
+      ops.push(prisma.splitShare.update({ where: { id: existing[i].id }, data: fieldsOf(i) }));
+    } else {
+      ops.push(
+        prisma.splitShare.create({
+          data: { orderId: order.id, personIndex: i, code: newCodes[i - existing.length], paid: false, ...fieldsOf(i) },
+        }),
+      );
+    }
+  });
+  if (existing.length > shares.length) {
+    ops.push(prisma.splitShare.deleteMany({ where: { orderId: order.id, personIndex: { gte: shares.length } } }));
+  }
+  await prisma.$transaction(ops);
+  return { ok: true };
+}
+
+/** Códigos de link novos (distintos entre si e ainda não usados). */
+async function freshCodes(n: number): Promise<string[]> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const set = new Set<string>();
+    while (set.size < n) set.add(newShareCode());
+    const list = [...set];
+    const taken = await prisma.splitShare.findMany({ where: { code: { in: list } }, select: { code: true } });
+    if (taken.length === 0) return list;
+  }
+  throw new Error("split: não foi possível gerar códigos únicos");
 }
