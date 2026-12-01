@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { createOrder, getOrdersByIds } from "@/lib/db/orders";
-import { isClosedError } from "@/lib/domain/order-errors";
+import { isClosedError, OrderError } from "@/lib/domain/order-errors";
 import {
   createCardCheckout,
   reconcileOrder,
@@ -56,7 +56,7 @@ async function siteClientInfo(): Promise<PaymentClientInfo | undefined> {
 // Public (anonymous QR customer) — no session required.
 export async function createOrderAction(
   input: OrderCreateInput,
-): Promise<{ ok: boolean; order?: ClientOrder; checkoutUrl?: string; error?: string }> {
+): Promise<{ ok: boolean; order?: ClientOrder; checkoutUrl?: string; error?: string; splitOwnerToken?: string }> {
   const parsed = orderCreateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "invalid" };
   if (await staffSessionFor(parsed.data.establishmentId)) return { ok: false, error: "previewMode" };
@@ -73,10 +73,14 @@ export async function createOrderAction(
     ) {
       checkoutUrl = (await createCardCheckout(created.id)) ?? undefined;
     }
-    return { ok: true, order: toClientOrder(created), checkoutUrl };
+    // Conta dividida com link: o token de quem abriu (edição) só vai pro navegador dele.
+    const ownerToken = (created as { splitOwnerToken?: string }).splitOwnerToken;
+    return { ok: true, order: toClientOrder(created), checkoutUrl, ...(ownerToken ? { splitOwnerToken: ownerToken } : {}) };
   } catch (e) {
     // "closed" = bar fechado agora (o site mostra o aviso).
     if (isClosedError(e)) return { ok: false, error: "closed" };
+    // Divisão inválida (soma/mínimo/itens) — o site mostra a regra.
+    if (e instanceof OrderError && e.code.startsWith("split_")) return { ok: false, error: e.code };
     return { ok: false, error: e instanceof KitchenClosedError ? e.code : "failed" };
   }
 }

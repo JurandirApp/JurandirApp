@@ -18,6 +18,13 @@ export type Share = {
   paid?: boolean;
   pixPayload?: string;
   pixQrImage?: string;
+  /** Conta dividida com link (`/pagar/<code>`); ausente na divisão antiga por Pix. */
+  code?: string;
+  label?: string;
+  /** Alguém está pagando esta parte agora (trava ativa). */
+  inPayment?: boolean;
+  /** Modo por item: unidades de cada item do pedido nesta parte. */
+  items?: { itemIndex: number; units: number }[];
 };
 
 export type ClientOrder = {

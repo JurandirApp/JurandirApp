@@ -167,8 +167,22 @@ type DbOrder = {
     amount: unknown;
     pixPayload?: string | null;
     pixQrImage?: string | null;
+    code?: string | null;
+    label?: string | null;
+    payingUntil?: Date | null;
+    items?: unknown;
   }[];
 };
+
+/** Unidades da parte (JSON do banco) — só entradas válidas; vazio → undefined. */
+function shareItems(v: unknown): { itemIndex: number; units: number }[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const list = v.filter(
+    (u): u is { itemIndex: number; units: number } =>
+      !!u && typeof u === "object" && Number.isInteger((u as { itemIndex: unknown }).itemIndex) && Number.isInteger((u as { units: unknown }).units),
+  );
+  return list.length ? list.map((u) => ({ itemIndex: u.itemIndex, units: u.units })) : undefined;
+}
 export function toClientOrder(o: DbOrder): ClientOrder {
   const splits: Share[] | null = o.splitShares.length
     ? o.splitShares.map((s) => ({
@@ -177,6 +191,10 @@ export function toClientOrder(o: DbOrder): ClientOrder {
         paid: s.paid,
         pixPayload: s.pixPayload ?? undefined,
         pixQrImage: s.pixQrImage ?? undefined,
+        ...(s.code ? { code: s.code } : {}),
+        ...(s.label ? { label: s.label } : {}),
+        inPayment: !s.paid && !!s.payingUntil && s.payingUntil.getTime() > Date.now(),
+        ...(shareItems(s.items) ? { items: shareItems(s.items) } : {}),
       }))
     : null;
   return {
