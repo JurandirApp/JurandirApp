@@ -18,7 +18,8 @@ import { OrderError } from "@/lib/domain/order-errors";
 
 export { OrderError, isClosedError } from "@/lib/domain/order-errors";
 
-const ORDER_INCLUDE = { items: true, payment: true, splitShares: true } as const;
+// Itens na ordem de criação: o `itemIndex` das partes (conta por item) aponta pra ela.
+const ORDER_INCLUDE = { items: { orderBy: { id: "asc" as const } }, payment: true, splitShares: true } as const;
 
 async function uniqueCode(): Promise<string> {
   for (let i = 0; i < 5; i++) {

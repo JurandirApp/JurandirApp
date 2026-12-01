@@ -87,4 +87,8 @@ describe("editSplitShares — quem abriu edita os valores", () => {
     m.orderFind.mockResolvedValue(order({ status: "IN_PRODUCTION" }));
     expect(await editSplitShares("o1", TOKEN, [{ amount: 50 }, { amount: 50 }])).toEqual({ ok: false, error: "started" });
   });
+  it("itens lidos na ordem de criação (por item usa o itemIndex)", async () => {
+    await editSplitShares("o1", TOKEN, [{ amount: 50 }, { amount: 50 }]);
+    expect(m.orderFind.mock.calls[0][0].include.items).toEqual({ orderBy: { id: "asc" } });
+  });
 });

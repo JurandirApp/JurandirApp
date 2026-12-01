@@ -74,4 +74,10 @@ describe("getShareView — página pública da parte", () => {
     expect(txt).not.toContain("43999990000");
     expect(txt).not.toContain("abc");
   });
+  it("itens lidos na ordem de criação (o itemIndex das partes aponta pra essa ordem)", async () => {
+    m.shareFind.mockResolvedValue(null);
+    await getShareView("BBBBBB");
+    const include = m.shareFind.mock.calls[0][0].include.order.include;
+    expect(include.items).toEqual({ orderBy: { id: "asc" } });
+  });
 });

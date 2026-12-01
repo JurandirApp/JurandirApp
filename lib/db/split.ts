@@ -63,7 +63,7 @@ const cents = (v: unknown) => Math.round(Number(v) * 100);
 export async function getShareView(code: string): Promise<ShareView | null> {
   const share = await prisma.splitShare.findUnique({
     where: { code },
-    include: { order: { include: { items: true, splitShares: true, establishment: true } } },
+    include: { order: { include: { items: { orderBy: { id: "asc" } }, splitShares: true, establishment: true } } },
   });
   if (!share) return null;
   const order = share.order;
@@ -399,7 +399,7 @@ export async function editSplitShares(
 ): Promise<{ ok: true } | { ok: false; error: "forbidden" | "started" | SplitPlanError }> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    include: { items: true, splitShares: true },
+    include: { items: { orderBy: { id: "asc" } }, splitShares: true },
   });
   if (!order || !order.splitOwnerTokenHash || !order.splitMode) return { ok: false, error: "forbidden" };
   const hash = createHash("sha256").update(String(ownerToken ?? "")).digest("hex");
