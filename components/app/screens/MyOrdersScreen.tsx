@@ -6,6 +6,7 @@ import { money, padId } from "@/lib/panel/helpers";
 import { paidAmount, paidCount } from "@/lib/app/helpers";
 import { useApp } from "../context";
 import { SplitSharesPix } from "../SplitSharesPix";
+import { SplitTracker } from "../SplitTracker";
 
 export function MyOrdersScreen() {
   const { est, loc, myOrders, exp, toggleExp, goMenu, openOrder } = useApp();
@@ -159,7 +160,11 @@ export function MyOrdersScreen() {
                   </button>
                   {isExp && (
                     <div className="mt-3">
-                      <SplitSharesPix splits={o.splits} />
+                      {o.splits[0]?.code ? (
+                        <SplitTracker order={o} barName={est.name} />
+                      ) : (
+                        <SplitSharesPix splits={o.splits} />
+                      )}
                     </div>
                   )}
                 </div>

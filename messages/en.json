@@ -1220,7 +1220,7 @@
       "pixTitle": "Pay with Pix",
       "pixHint": "Open your bank app and scan the QR or paste the code.",
       "pixWaiting": "Waiting for payment…",
-      "thanks": "Part paid! Thank you 🎉",
+      "thanks": "Part paid! Thank you",
       "error": "Could not start the payment. Please try again.",
       "inPayment": "This part is already being paid on another phone."
     },

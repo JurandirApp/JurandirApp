@@ -1247,7 +1247,7 @@
       "pixTitle": "Paga con Pix",
       "pixHint": "Abre la app de tu banco y escanea el QR o pega el código.",
       "pixWaiting": "Esperando el pago…",
-      "thanks": "¡Parte pagada! Gracias 🎉",
+      "thanks": "¡Parte pagada! Gracias",
       "error": "No se pudo iniciar el pago. Inténtalo de nuevo.",
       "inPayment": "Esta parte ya se está pagando en otro celular."
     },
