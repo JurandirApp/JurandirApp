@@ -486,3 +486,15 @@ model AppSetting {
   tunaCardsEnabled Boolean @default(false)
   updatedAt   DateTime   @updatedAt
 }
+
+/// Diagnóstico do app (sem dados pessoais): erros de conexão reportados pelo
+/// celular (modelo, Android, tipo do erro). Lido direto no banco pra investigar
+/// "o app fica só carregando" em aparelhos que não temos.
+model DiagEvent {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  ev        String
+  data      Json
+
+  @@index([createdAt])
+}
