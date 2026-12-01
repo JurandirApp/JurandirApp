@@ -29,7 +29,7 @@ vi.mock("@/lib/payments", () => ({
 }));
 vi.mock("@/lib/db/payments", () => ({ reconcileOrder: m.reconcileOrder }));
 
-import { payShareByCode } from "@/lib/db/split";
+import { payShareByCode, shareReference } from "@/lib/db/split";
 import { TunaError } from "@/lib/payments/tuna";
 
 const share = (over: Record<string, unknown> = {}) => ({
@@ -43,6 +43,7 @@ const share = (over: Record<string, unknown> = {}) => ({
   gatewayChargeId: null,
   pixPayload: null,
   pixQrImage: null,
+  attempt: 0,
   order: { id: "o1", code: "PED-AAAA", status: "AWAITING_PAYMENT", establishment: { id: "e1" } },
   ...over,
 });
@@ -153,11 +154,41 @@ describe("payShareByCode — cobrar uma parte", () => {
   });
 
   it("tentativa anterior falhou/venceu (ex.: Pix vencido → cartão): cobra com referência NOVA", async () => {
-    m.shareFind.mockResolvedValue(share({ gatewayChargeId: "pix-old", provider: "TUNA", method: "PIX", pixPayload: "x", payingUntil: null }));
+    m.shareFind.mockResolvedValue(share({ gatewayChargeId: "pix-old", provider: "TUNA", method: "PIX", pixPayload: "x", payingUntil: null, attempt: 1 }));
     m.getChargeStatus.mockResolvedValue("failed");
     m.createCardTokenPayment.mockResolvedValue({ chargeId: "c2", status: "paid" });
     await payShareByCode("BBBBBB", { method: "credit", cardToken: "tok" });
     const ref = m.createCardTokenPayment.mock.calls[0][0].reference as string;
-    expect(ref).toMatch(/^PED-AAAA-P2-[A-Z2-9]{4}$/);
+    expect(ref).toBe("PED-AAAA-P2-R1");
+  });
+
+  // Etapa 2 / Task 1: tentativas numeradas.
+  it("referência: tentativa 0 = PED-X-P2; tentativa 2 = PED-X-P2-R2", () => {
+    expect(shareReference("PED-AAAA", 1, 0)).toBe("PED-AAAA-P2");
+    expect(shareReference("PED-AAAA", 1, 2)).toBe("PED-AAAA-P2-R2");
+  });
+
+  it("retry after failed charge: trava antiga não impede, cobra com -R1 e reivindica pela tentativa", async () => {
+    m.shareFind.mockResolvedValue(
+      share({ gatewayChargeId: "c-old", provider: "TUNA", method: "DEBIT", attempt: 1, payingUntil: new Date(Date.now() + 8 * 60_000) }),
+    );
+    m.getChargeStatus.mockResolvedValue("failed");
+    m.createCardTokenPayment.mockResolvedValue({ chargeId: "c2", status: "paid" });
+    const r = await payShareByCode("BBBBBB", { method: "debit", cardToken: "tok" });
+    expect(r.status).toBe("paid");
+    expect(m.createCardTokenPayment.mock.calls[0][0].reference).toBe("PED-AAAA-P2-R1");
+    const claim = m.shareUpdateMany.mock.calls[0][0];
+    expect(claim.where).toMatchObject({ id: "s2", paid: false, attempt: 1 });
+    expect(claim.where.OR).toBeUndefined();
+    expect(claim.data).toMatchObject({ attempt: 2 });
+  });
+
+  it("primeira cobrança: reivindica com trava livre E tentativa 0 → 1", async () => {
+    m.createPixCharge.mockResolvedValue({ chargeId: "ch1", pixPayload: "p", pixQrImage: "i", status: "pending" });
+    await payShareByCode("BBBBBB", { method: "pix" });
+    const claim = m.shareUpdateMany.mock.calls[0][0];
+    expect(claim.where).toMatchObject({ attempt: 0 });
+    expect(claim.where.OR).toBeDefined();
+    expect(claim.data).toMatchObject({ attempt: 1 });
   });
 });

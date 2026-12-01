@@ -119,6 +119,12 @@ export type SharePayResult = {
   error?: "notFound" | "alreadyPaid" | "inPayment" | "closed";
 };
 
+/** Referência da cobrança de uma parte: `PED-X-P2` na 1ª tentativa, `PED-X-P2-R<n>`
+ *  nas seguintes (n = cobranças já criadas). A sessão do cartão usa a MESMA. */
+export function shareReference(orderCode: string, personIndex: number, attempt: number): string {
+  return `${orderCode}-P${personIndex + 1}${attempt > 0 ? `-R${attempt}` : ""}`;
+}
+
 /** Trava "em pagamento": cartão/carteira (o tempo de uma cobrança + 3DS) e Pix
  *  (até o QR vencer — enquanto isso a mesma parte devolve o MESMO QR, nunca
  *  um segundo Pix que poderia ser pago junto). */
@@ -156,8 +162,10 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
   // Já houve tentativa nesta parte: antes de cobrar de novo, olha a anterior.
   // Paga → confirma; em andamento (ex.: confirmação do banco demorando) → não
   // cobra outra; falhou/venceu → nova cobrança com referência NOVA (a Tuna
-  // identifica o pagamento pela referência e reaproveitaria o anterior).
-  let retrySuffix = "";
+  // identifica o pagamento pela referência e reaproveitaria o anterior) — a
+  // referência sai do nº da tentativa (`attempt`), previsível pra sessão do
+  // cartão (`openShareCardSession`) usar o mesmo customer.
+  let prevFailed = false;
   if (share.gatewayChargeId) {
     let prev: "paid" | "pending" | "failed";
     try {
@@ -174,17 +182,26 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
       return { status: "paid", error: "alreadyPaid" };
     }
     if (prev === "pending") return { status: "pending", error: "inPayment" };
-    retrySuffix = `-${newShareCode().slice(0, 4)}`;
+    prevFailed = true;
   }
 
+  // Reivindica a parte pela tentativa (`attempt` igual = um único vencedor entre
+  // celulares concorrentes). Anterior RECUSADA no gateway → a trava antiga não
+  // vale (quem paga tenta outro cartão na hora).
+  const attempt = share.attempt ?? 0;
   const lock = await prisma.splitShare.updateMany({
-    where: { id: share.id, paid: false, OR: [{ payingUntil: null }, { payingUntil: { lt: new Date(now) } }] },
-    data: { payingUntil: new Date(now + (input.method === "pix" ? LOCK_PIX_MS : LOCK_CARD_MS)) },
+    where: {
+      id: share.id,
+      paid: false,
+      attempt,
+      ...(prevFailed ? {} : { OR: [{ payingUntil: null }, { payingUntil: { lt: new Date(now) } }] }),
+    },
+    data: { payingUntil: new Date(now + (input.method === "pix" ? LOCK_PIX_MS : LOCK_CARD_MS)), attempt: attempt + 1 },
   });
   if (lock.count === 0) return { status: "pending", error: "inPayment" };
 
   const est = order.establishment;
-  const reference = `${order.code}-P${share.personIndex + 1}${retrySuffix}`;
+  const reference = shareReference(order.code, share.personIndex, attempt);
   const total = Number(share.amount);
   const platformFee = Number(share.platformFee ?? 0);
   const description = `Pedido ${order.code} — parte ${share.personIndex + 1}`;

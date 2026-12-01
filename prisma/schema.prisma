@@ -439,6 +439,7 @@ model SplitShare {
   cardMask     String?
   refundedAt   DateTime?
   refundStatus String?
+  attempt      Int       @default(0) // nº de cobranças já criadas na parte (referência -R<n>)
 
   @@unique([orderId, personIndex])
 }
