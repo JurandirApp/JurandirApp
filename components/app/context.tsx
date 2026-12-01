@@ -1,5 +1,7 @@
 "use client";
 
+import type { SplitPaymentBody } from "@/lib/app/split-editor";
+
 import { createContext, useContext } from "react";
 import type { MenuItem } from "@/lib/data/panel";
 import type { AppEstablishment, PayId } from "@/lib/data/app";
@@ -92,10 +94,8 @@ export interface AppValue {
   paying: boolean;
   /** `locOverride`: lugar recém-escolhido no checkout (o estado `loc` ainda não
    *  atualizou nesta renderização). */
-  finish: (
-    fullyPaidOrShares: null | { m: PayId | null; amount: number }[],
-    locOverride?: string,
-  ) => void;
+  /** `split`: corpo da conta dividida (editor); null = pagamento inteiro. */
+  finish: (split: SplitPaymentBody | null, locOverride?: string) => void;
   /** Cartão (crédito/débito) → abre o Payment Brick (checkout transparente) em vez de redirect. */
   openCardPay: () => void;
   /** Apple/Google Pay, no clique: snapshot do pedido (crédito à vista) + valor

@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import { money } from "@/lib/panel/helpers";
 import { PAY_IDS, PM, isComingSoon } from "@/lib/data/app";
-import { cartTotal, fees, shares as splitShares } from "@/lib/app/helpers";
+import { cartTotal, fees } from "@/lib/app/helpers";
+import { buildSplitPayment, equalDraft, expandUnits, type SplitDraft } from "@/lib/app/split-editor";
+import { SplitEditor } from "../SplitEditor";
 import { useApp } from "../context";
 import { WalletButtons } from "../WalletButtons";
 import { SpotModal } from "../SpotModal";
@@ -16,7 +18,7 @@ export function CheckoutScreen() {
   const {
     est, loc, spotFromQr, beach, menu, cart, addItem, decItem, removeItem, goMenu,
     note, setNote, mode, setMode, selPay, pickPay,
-    people, pplPlus, pplMinus, paying, finish,
+    paying, finish,
     wallets, walletAttempt, payWithWallet, toastMsg, preview, kitchenOpen, kitchenLabel,
   } = useApp();
   const t = useTranslations("app");
@@ -52,7 +54,16 @@ export function CheckoutScreen() {
     .filter((m) => m.cat === "Sobremesas" && !cartIds.includes(m.id))
     .slice(0, 4);
 
-  const shareArr = splitShares(grand, people);
+  // Conta dividida: o rascunho do editor (valores ou por item). Unidades na
+  // MESMA ordem dos itens que vão pro pedido (as partes por item apontam pra elas).
+  const units = expandUnits(lines.map(({ c, m }) => ({ name: m.name, qty: c.qty, unitPrice: m.price })));
+  const [draftState, setDraft] = useState<SplitDraft>(() => equalDraft(grand, 2));
+  // Carrinho mudou no modo por item → os donos das unidades recomeçam.
+  const draft: SplitDraft =
+    draftState.mode === "ITEMS" && draftState.owner.length !== units.length
+      ? { ...draftState, owner: units.map(() => null) }
+      : draftState;
+  const built = buildSplitPayment(draft, units, grand, total);
 
   // Pay button state
   let payLabel: string;
@@ -70,18 +81,15 @@ export function CheckoutScreen() {
     // nativo, em vez de digitar tudo à mão no Brick transparente.
     if (can) onPay = (where) => finish(null, where);
   } else {
-    // Conta dividida: o servidor gera um Pix POR PESSOA; ninguém paga aqui.
-    const can = !paying;
-    payLabel = paying
-      ? t("paySending")
-      : t("payGenerateSplit", { people, amount: money(grand) });
+    // Conta dividida: o pedido nasce com um link por parte; cada pessoa paga a
+    // sua pelo celular. Só libera com a divisão válida (regra do servidor).
+    const can = !paying && built.ok;
+    payLabel = paying ? t("paySending") : t("split.pay", { amount: money(grand) });
     payBg = can ? "#FF6B4A" : "#cbd5e1";
-    if (can)
-      onPay = (where) =>
-        finish(
-          shareArr.map((amount) => ({ m: "pix" as const, amount })),
-          where,
-        );
+    if (can && built.ok) {
+      const payment = built.payment;
+      onPay = (where) => finish(payment, where);
+    }
   }
 
   // Modo visualização: o botão fica desativado (o seletor de mesa continua
@@ -351,64 +359,12 @@ export function CheckoutScreen() {
 
         </>
       ) : (
-        <div
-          className="rounded-2xl bg-white p-4"
-          style={{ boxShadow: "0 4px 12px -6px rgba(12,67,71,.15)" }}
-        >
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="m-0 text-sm font-semibold text-ink/70">{t("howManyFriends")}</h3>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={pplMinus}
-                aria-label={t("minusAria")}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f1f5f9]"
-              >
-                <Icon name="remove" size={14} />
-              </button>
-              <span className="w-4 text-center font-bold">{people}</span>
-              <button
-                type="button"
-                onClick={pplPlus}
-                aria-label={t("plusAria")}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-coral text-white"
-              >
-                <Icon name="add" size={14} />
-              </button>
-            </div>
-          </div>
-          <p className="m-0 mb-3 text-xs text-[#94a3b8]">
-            {t.rich("splitEvenly", {
-              share: money(shareArr[0]),
-              b: (c) => <b className="text-coral-emph">{c}</b>,
-            })}
-          </p>
-
-          <div className="flex flex-col gap-2">
-            {shareArr.map((amount, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between rounded-xl border border-[#e2e8f0] p-2.5"
-              >
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f1f5f9] text-xs font-bold">
-                    {idx + 1}
-                  </span>
-                  {t("friend", { n: idx + 1 })}
-                </span>
-                <span className="flex items-center gap-1.5 text-xs text-ink/60">
-                  <Icon name={PM.pix.icon} size={14} style={{ color: PM.pix.color }} />
-                  {money(amount)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-3 flex gap-1.5 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-3 py-2 text-xs text-[#92400e]">
-            <Icon name="info" size={14} className="mt-px flex-shrink-0" />
-            <span>{t("splitPixNote")}</span>
-          </div>
-        </div>
+        <>
+          <SplitEditor units={units} total={grand} subtotal={total} draft={draft} onChange={setDraft} />
+          {!built.ok && built.error !== "sum" && built.error !== "itemsUnassigned" && (
+            <p className="m-0 mt-2 text-xs font-semibold text-[#b91c1c]">{t(`split.err.${built.error}`)}</p>
+          )}
+        </>
       )}
 
       {/* Sticky pay button */}

@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { CATS, type AppEstablishment, type PayId } from "@/lib/data/app";
 import type { MenuItem } from "@/lib/data/panel";
-import { cartTotal, fees, type CartLine, type ClientOrder, type Share } from "@/lib/app/helpers";
+import { cartTotal, fees, type CartLine, type ClientOrder } from "@/lib/app/helpers";
 import { PIX_EXPIRES_MIN } from "@/lib/domain/pricing";
 import { appToEnum } from "@/lib/app/adapters";
-import { splitPayment } from "@/lib/app/split";
+import type { SplitPaymentBody } from "@/lib/app/split-editor";
+import { saveOwnerToken } from "@/lib/app/split-owner";
 import {
   kitchenClosesAt,
   kitchenNextOpenLabel,
@@ -49,6 +50,16 @@ import {
 
 const CAT0 = "Combos & Combinações";
 
+
+/** Erros de divisão que o servidor devolve (`split_<regra>`). */
+const SPLIT_ERRORS = new Set([
+  "split_sum",
+  "split_min",
+  "split_count",
+  "split_itemsUnassigned",
+  "split_itemsOver",
+  "split_itemsMissing",
+]);
 export function ClientApp({
   est,
   menu,
@@ -449,7 +460,7 @@ export function ClientApp({
       return preview;
     };
 
-    const finish = (sharesArg: Share[] | null, locOverride?: string) => {
+    const finish = (split: SplitPaymentBody | null, locOverride?: string) => {
       if (previewBlocked()) return;
       const where = locOverride || loc;
       if (!where) return; // o checkout pede o lugar antes de chegar aqui
@@ -460,7 +471,7 @@ export function ClientApp({
       // Cartão com gateway Tuna → formulário próprio (TunaCardModal); o pedido
       // só é criado quando o cliente envia o cartão.
       const tunaMethod =
-        !sharesArg &&
+        !split &&
         ((selPay === "credito" && est.gateways.credit === "TUNA") ||
           (selPay === "debito" && est.gateways.debit === "TUNA"))
           ? selPay
@@ -484,10 +495,10 @@ export function ClientApp({
         });
         return;
       }
-      // Conta dividida = uma cobrança Pix POR PESSOA (o servidor gera os QRs);
-      // ninguém "marca pago" no checkout — cada um paga o seu Pix depois.
-      const payment = sharesArg
-        ? splitPayment(sharesArg.length)
+      // Conta dividida = um link por parte (cada pessoa paga a sua pelo
+      // celular); ninguém paga no checkout.
+      const payment = split
+        ? split
         : {
             kind: "full" as const,
             method: appToEnum(selPay!),
@@ -513,11 +524,15 @@ export function ClientApp({
                 ? t("kitchenClosedOrder")
                 : r.error === "previewMode"
                   ? t("previewPayDisabled")
-                  : t("orderError"),
+                  : r.error && SPLIT_ERRORS.has(r.error)
+                    ? t(`split.err.${r.error.slice("split_".length)}`)
+                    : t("orderError"),
           );
           return;
         }
         const order = r.order;
+        // Quem abriu a conta dividida guarda o token (editar os valores depois).
+        if (r.splitOwnerToken && order.dbId) saveOwnerToken(order.dbId, r.splitOwnerToken);
         try {
           const ids: string[] = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
           if (order.dbId && !ids.includes(order.dbId)) {
