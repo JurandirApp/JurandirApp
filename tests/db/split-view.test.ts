@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const m = vi.hoisted(() => ({ shareFind: vi.fn() }));
+const m = vi.hoisted(() => ({ shareFind: vi.fn(), tunaReady: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { splitShare: { findUnique: m.shareFind } } }));
+vi.mock("@/lib/payments/tuna-public", () => ({
+  tunaPublicReadiness: async () => () => m.tunaReady(),
+}));
 
 import { getShareView } from "@/lib/db/split";
 
@@ -79,5 +82,18 @@ describe("getShareView — página pública da parte", () => {
     await getShareView("BBBBBB");
     const include = m.shareFind.mock.calls[0][0].include.order.include;
     expect(include.items).toEqual({ orderBy: { id: "asc" } });
+  });
+  it("carteiras na Tuna: usa a prontidão da Tuna do bar (como a lista de bares)", async () => {
+    m.tunaReady.mockReturnValue({ pixReady: true, cardReady: true });
+    m.shareFind.mockResolvedValue({
+      code: "BBBBBB", label: null, personIndex: 1, amount: 25, paid: false, payingUntil: null, items: null,
+      order: order([{ paid: false, amount: 25 }]),
+    });
+    const v = await getShareView("BBBBBB");
+    expect(v?.methods.googlePay).toBe(true);
+    expect(v?.methods.applePay).toBe(true);
+    m.tunaReady.mockReturnValue({ pixReady: false, cardReady: false });
+    const off = await getShareView("BBBBBB");
+    expect(off?.methods.googlePay).toBe(false);
   });
 });

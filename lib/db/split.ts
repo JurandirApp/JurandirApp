@@ -3,6 +3,7 @@
 
 import { prisma } from "./prisma";
 import { toAppPayments } from "@/lib/app/adapters";
+import { tunaPublicReadiness } from "@/lib/payments/tuna-public";
 import { getProviderByName, resolveGateway, resolveWalletGateway } from "@/lib/payments";
 import type { CardPaymentResult, CardTokenPaymentInput, PaymentClientInfo } from "@/lib/payments/types";
 import { isDefiniteGatewayFailure } from "@/lib/payments/gateway-errors";
@@ -76,7 +77,13 @@ export async function getShareView(code: string): Promise<ShareView | null> {
       return it ? { name: it.name, units: u.units, unitPrice: Number(it.unitPrice) } : null;
     })
     .filter((x): x is { name: string; units: number; unitPrice: number } => x !== null);
-  const pay = toAppPayments(order.establishment as Parameters<typeof toAppPayments>[0]);
+  // Carteira na Tuna só aparece com a Tuna do bar pronta (mesma regra da lista
+  // de bares e do cardápio) — sem isso o Google/Apple Pay nunca aparece na parte.
+  const tunaOf = await tunaPublicReadiness([order.establishment]);
+  const pay = toAppPayments({
+    ...order.establishment,
+    tuna: tunaOf(order.establishment),
+  } as Parameters<typeof toAppPayments>[0]);
   return {
     code: share.code as string,
     label: share.label ?? null,
