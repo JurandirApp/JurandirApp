@@ -47,7 +47,9 @@ export function SharePayView({
   const terminal = state === "invalid" || state === "orderPaid" || state === "closed";
 
   const canCredit = card.credit && !isComingSoon("credito");
-  const canDebit = card.debit && !isComingSoon("debito");
+  // Débito liberado na página da parte (decisão do usuário, 2026-12-01), mesmo
+  // com o débito ainda "em breve" no checkout do site: Tuna com 3DS.
+  const canDebit = card.debit;
   // Antifraude da Tuna (Device Fingerprint): só quando há cartão nesta página.
   const deviceSessionId = useTunaFingerprint(canCredit || canDebit);
   const fpRef = useRef<string | undefined>(undefined);
