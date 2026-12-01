@@ -8,7 +8,7 @@ import {
   checkInfinitePayment,
   parseChargeId,
 } from "@/lib/payments/infinitepay";
-import { TunaError, tunaChargeFailed, tunaSafeMessage } from "@/lib/payments/tuna";
+import { TunaError, tunaChargeFailed, tunaErrorDiagnostics, tunaSafeMessage } from "@/lib/payments/tuna";
 import { tunaErrorSummary } from "@/lib/payments/tuna-webhook";
 import type {
   CardBillingAddress,
@@ -355,6 +355,17 @@ export async function payOrderWithCardToken(
       }
       const detail = e instanceof TunaError ? tunaSafeMessage(e) : "tuna:erro";
       console.warn("[cartao] gateway recusou", order.code, detail);
+      // Motivo detalhado (seguro) guardado pra investigar — o log da Vercel no
+      // plano grátis só guarda 1 h.
+      if (e instanceof TunaError) {
+        const diag = { order: order.code, method: chargeMethod, saved: Boolean(tuna?.deviceKey), threeDs: Boolean(tuna?.threeDs), ...tunaErrorDiagnostics(e) };
+        console.warn("[cartao] tuna detalhe", JSON.stringify(diag));
+        try {
+          await prisma.diagEvent.create({ data: { ev: "pay_fail", data: diag as never } });
+        } catch {
+          /* diagnóstico nunca muda o resultado do pagamento */
+        }
+      }
       return { status: "failed", statusDetail: detail };
     }
     const detail = e instanceof Error ? e.message : String(e);

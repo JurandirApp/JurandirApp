@@ -104,6 +104,35 @@ function tunaBodyMessage(body: string): string {
   return typeof msg === "string" ? msg.trim().slice(0, 160) : "";
 }
 
+/** Diagnóstico SEGURO de uma resposta de erro da Tuna, pra investigar recusa
+ *  "sem mensagem" (ex.: 400 de validação): status, code, título e os campos que
+ *  a Tuna reclamou (`errors`), com qualquer sequência de 4+ dígitos mascarada —
+ *  nunca o corpo cru (pode ter CPF, sessão, token). */
+export function tunaErrorDiagnostics(e: TunaError): Record<string, unknown> {
+  const mask = (v: unknown) => String(v ?? "").replace(/\d{4,}/g, "****").slice(0, 200);
+  const out: Record<string, unknown> = { status: e.status, code: e.code, message: tunaBodyMessage(e.body) };
+  try {
+    const b = JSON.parse(e.body) as Record<string, unknown>;
+    for (const k of ["title", "type", "detail", "status", "code"]) {
+      const v = b?.[k];
+      if (v !== undefined && typeof v !== "object") out[`body_${k}`] = mask(v);
+    }
+    const errs = b?.errors;
+    if (errs && typeof errs === "object") {
+      out.errors = Object.fromEntries(
+        Object.entries(errs as Record<string, unknown>)
+          .slice(0, 12)
+          .map(([field, msgs]) => [field, (Array.isArray(msgs) ? msgs : [msgs]).slice(0, 3).map(mask)]),
+      );
+    }
+    const keys = b && typeof b === "object" ? Object.keys(b).slice(0, 20) : [];
+    out.keys = keys;
+  } catch {
+    out.raw = e.body ? `nao-json (${e.body.length} bytes)` : "vazio";
+  }
+  return out;
+}
+
 /** Erro da Tuna. `body` guarda a resposta crua (pra inspeção no código), mas a
  *  `message` — que vai parar em logs — só leva status, code e a mensagem curta
  *  da Tuna: nunca o corpo (pode ter CPF, sessão, token). */
