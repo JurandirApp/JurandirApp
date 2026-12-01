@@ -127,7 +127,8 @@ export function TunaCardModal({
     setNumber("");
     setCvv("");
     setSubmitted(false);
-    setErrorMsg(t("tunaDeclined"));
+    // Débito: o caso comum é o banco não liberar débito online (ex.: Nubank).
+    setErrorMsg(method === "debito" ? t("tunaDeclinedDebit") : t("tunaDeclined"));
   };
   const approve = (order: ClientOrder) => {
     setApproved(true);

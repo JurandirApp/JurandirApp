@@ -1359,6 +1359,7 @@
     "tuna3dsHint": "Autoriza el pago en la app o en la pantalla de tu banco.",
     "tuna3dsCancel": "Cancelar",
     "tunaDeclined": "Tarjeta rechazada. Prueba con otra tarjeta.",
+    "tunaDeclinedDebit": "El banco no aprobó el débito. Algunos bancos aún no permiten débito en compras online — paga con Google Pay, crédito o Pix.",
     "tunaUnavailable": "El pago con tarjeta no está disponible ahora. Elige otro método.",
     "tunaSecure": "Los datos de la tarjeta van directo al procesador de pagos.",
     "splitFull": "Dividido · {people} personas",

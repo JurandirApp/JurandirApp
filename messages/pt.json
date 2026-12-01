@@ -1332,6 +1332,7 @@
     "tuna3dsHint": "Autorize o pagamento no app ou na tela do seu banco.",
     "tuna3dsCancel": "Cancelar",
     "tunaDeclined": "Cartão recusado. Tente outro cartão.",
+    "tunaDeclinedDebit": "O banco não aprovou o débito. Alguns bancos (como o Nubank) ainda não liberam débito em compras online — pague com Google Pay, crédito ou Pix.",
     "tunaUnavailable": "Pagamento com cartão indisponível agora. Escolha outro método.",
     "tunaSecure": "Os dados do cartão vão direto para o processador de pagamento.",
     "splitFull": "Dividido · {people} pessoas",

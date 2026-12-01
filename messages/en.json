@@ -1332,6 +1332,7 @@
     "tuna3dsHint": "Authorize the payment in your bank app or on the screen below.",
     "tuna3dsCancel": "Cancel",
     "tunaDeclined": "Card declined. Try another card.",
+    "tunaDeclinedDebit": "The bank didn't approve the debit. Some banks don't allow debit for online purchases yet — pay with Google Pay, credit or Pix.",
     "tunaUnavailable": "Card payment is unavailable right now. Choose another method.",
     "tunaSecure": "Your card details go straight to the payment processor.",
     "splitFull": "Split · {people} people",
