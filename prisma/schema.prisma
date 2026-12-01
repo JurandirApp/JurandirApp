@@ -291,6 +291,9 @@ model Order {
   splitOwnerTokenHash String?
   splitDeadline       DateTime?
   splitGraceUntil     DateTime?
+  // Relatório para nota fiscal (fase sem custo): quando o bar marcou que já
+  // emitiu a nota deste pedido no sistema dele. null = pendente.
+  invoiceIssuedAt DateTime?
   note            String?
   subtotal        Decimal       @db.Decimal(10, 2)
   platformFee     Decimal       @db.Decimal(10, 2)

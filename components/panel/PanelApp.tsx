@@ -75,6 +75,7 @@ import { RastreioSection } from "./sections/RastreioSection";
 import { QrSection } from "./sections/QrSection";
 import { KpisSection } from "./sections/KpisSection";
 import { AuditoriaSection } from "./sections/AuditoriaSection";
+import { NotaFiscalSection } from "./sections/NotaFiscalSection";
 import { PerfilSection } from "./sections/PerfilSection";
 import { ConfigSection } from "./sections/ConfigSection";
 import { ItemEditorModal } from "./modals/ItemEditorModal";
@@ -881,6 +882,7 @@ export function PanelApp({
             {tab === "qrcodes" && <QrSection />}
             {tab === "kpis" && <KpisSection />}
             {tab === "auditoria" && <AuditoriaSection />}
+            {tab === "notas" && <NotaFiscalSection />}
             {tab === "perfil" && <PerfilSection />}
             {tab === "config" && (
               <ConfigSection kitchen={kitchen} onKitchenSaved={setKitchen} />
