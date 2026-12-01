@@ -20,6 +20,7 @@ import {
   generateTunaCardToken,
   requestTunaSession,
   runTunaDeviceDataCollection,
+  type TunaSessionResult,
 } from "@/lib/payments/tuna-browser";
 import {
   challengeSizeFromPaRequest,
@@ -35,10 +36,10 @@ const CHARGE_TIMEOUT_MS = 90_000;
 const CHALLENGE_POLL_MS = 3_000;
 const CHALLENGE_MAX_MS = 5 * 60_000;
 
-export type TunaChargeResult = {
+export type TunaChargeResult<T = ClientOrder> = {
   ok: boolean;
   status: ChargeStatus;
-  order?: ClientOrder;
+  order?: T;
   detail?: string;
   uncertain?: boolean;
   /** Desafio 3DS do banco (débito): iframe com form POST `JWT` = token. */
@@ -52,7 +53,7 @@ export type TunaChargeExtras = {
   browser?: TunaBrowserInfo;
 };
 
-type Challenge = { orderId: string; order: ClientOrder; url: string; token: string; size: ChallengeSize };
+type Challenge<T> = { orderId: string; order: T; url: string; token: string; size: ChallengeSize };
 
 const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolve, reject) => {
@@ -73,7 +74,7 @@ const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> =>
  *  tokeniza direto na Tuna e o servidor só recebe o token. O pedido é criado UMA
  *  vez por abertura do modal — recusa → outro cartão no MESMO pedido. Nunca loga
  *  cartão, token, sessão ou CPF. */
-export function TunaCardModal({
+export function TunaCardModal<T extends { dbId?: string } = ClientOrder>({
   amount,
   method,
   createOrder,
@@ -82,19 +83,23 @@ export function TunaCardModal({
   onApproved,
   onUncertain,
   onClose,
+  requestSession = requestTunaSession,
 }: {
   amount: number;
   method: "credito" | "debito";
   /** Cria o pedido (e guarda o id no navegador). `redirected`: o pedido caiu
    *  num checkout hospedado e a página já está saindo. null = falhou. */
-  createOrder: () => Promise<{ order: ClientOrder } | { redirected: true } | null>;
-  charge: (orderId: string, cardToken: string, cpf: string, tuna: TunaChargeExtras) => Promise<TunaChargeResult>;
+  createOrder: () => Promise<{ order: T } | { redirected: true } | null>;
+  charge: (orderId: string, cardToken: string, cpf: string, tuna: TunaChargeExtras) => Promise<TunaChargeResult<T>>;
   /** Depois do desafio 3DS: desfecho da cobrança (só consulta, nunca cobra). */
-  checkStatus: (orderId: string) => Promise<{ status: ChargeStatus; order?: ClientOrder }>;
-  onApproved: (order: ClientOrder) => void;
+  checkStatus: (orderId: string) => Promise<{ status: ChargeStatus; order?: T }>;
+  onApproved: (order: T) => void;
   /** Pendente ou incerto (pode ter cobrado) → "Meus pedidos"; o polling confirma. */
-  onUncertain: (order: ClientOrder) => void;
+  onUncertain: (order: T) => void;
   onClose: () => void;
+  /** Sessão de tokenização da Tuna (padrão: a do pedido inteiro). A conta
+   *  dividida passa a da parte (`/api/public/split/<code>/session`). */
+  requestSession?: (id: string) => Promise<TunaSessionResult>;
 }) {
   const t = useTranslations("app");
   const tPay = useTranslations("app.pay");
@@ -107,12 +112,12 @@ export function TunaCardModal({
   const [busy, setBusy] = useState(false);
   const [approved, setApproved] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [challenge, setChallenge] = useState<Challenge<T> | null>(null);
 
   // Single-flight: um envio por vez (duplo toque não cria 2 pedidos nem cobra 2x).
   const lock = useRef(false);
   // Pedido desta tentativa — criado no 1º envio e reaproveitado nas retentativas.
-  const orderRef = useRef<ClientOrder | null>(null);
+  const orderRef = useRef<T | null>(null);
   // Já mandou cobrança neste pedido (sessão negada depois disso = cobrança viva).
   const chargedRef = useRef(false);
 
@@ -130,7 +135,7 @@ export function TunaCardModal({
     // Débito: o caso comum é o banco não liberar débito online (ex.: Nubank).
     setErrorMsg(method === "debito" ? t("tunaDeclinedDebit") : t("tunaDeclined"));
   };
-  const approve = (order: ClientOrder) => {
+  const approve = (order: T) => {
     setApproved(true);
     // pequena pausa pro cliente ver a confirmação antes de trocar de tela.
     window.setTimeout(() => cbRef.current.onApproved(order), 1300);
@@ -233,7 +238,7 @@ export function TunaCardModal({
         return;
       }
 
-      const s = await requestTunaSession(orderId);
+      const s = await requestSession(orderId);
       if (!s.ok) {
         // Depois de uma cobrança, sessão negada = a anterior pode estar viva.
         if (chargedRef.current) {
@@ -274,7 +279,7 @@ export function TunaCardModal({
       }
 
       chargedRef.current = true;
-      let res: TunaChargeResult;
+      let res: TunaChargeResult<T>;
       try {
         res = await withTimeout(
           charge(orderId, tk.token, onlyDigits(cpf), {

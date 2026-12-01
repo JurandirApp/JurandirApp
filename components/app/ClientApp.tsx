@@ -892,7 +892,7 @@ export function ClientApp({
             />
           )}
           {tunaPay && (
-            <TunaCardModal
+            <TunaCardModal<ClientOrder>
               amount={tunaPay.amount}
               method={tunaPay.method}
               createOrder={async () => {

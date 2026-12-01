@@ -1246,6 +1246,7 @@
       "debit": "Débito",
       "pixTitle": "Paga con Pix",
       "pixHint": "Abre la app de tu banco y escanea el QR o pega el código.",
+      "pixShow": "Ya generé el Pix — ver el QR",
       "pixWaiting": "Esperando el pago…",
       "thanks": "¡Parte pagada! Gracias",
       "error": "No se pudo iniciar el pago. Inténtalo de nuevo.",
