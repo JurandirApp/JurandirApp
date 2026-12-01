@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const m = vi.hoisted(() => ({ findMany: vi.fn(), updateMany: vi.fn(), estFind: vi.fn() }));
+const m = vi.hoisted(() => ({ findMany: vi.fn(), updateMany: vi.fn(), estFind: vi.fn(), menuFind: vi.fn() }));
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     order: { findMany: m.findMany, updateMany: m.updateMany },
     establishment: { findUnique: m.estFind },
+    menuItem: { findMany: m.menuFind },
   },
 }));
 
@@ -18,9 +19,22 @@ describe("loadInvoiceReport", () => {
       {
         id: "o1", number: 7, code: "PED-1", createdAt: new Date("2026-12-01T15:00:00Z"), locationLabel: "Mesa 1",
         subtotal: 10, serviceFee: 1, platformFee: 0.11, total: 11.11, invoiceIssuedAt: null,
-        payment: { method: "PIX" }, splitShares: [], items: [{ name: "Água", qty: 1, unitPrice: 10 }],
+        payment: { method: "PIX" }, splitShares: [], fiscalDocument: { status: "AUTHORIZED" },
+        items: [{ name: "Água", qty: 1, unitPrice: 10, menuItemId: "m1" }],
       },
     ]);
+    m.menuFind.mockResolvedValue([
+      { id: "m1", ncm: "22011000", cfop: "5102", cstIcms: null, csosnIcms: "102", cest: null, origem: "0", unidadeComercial: "UN", cClassTrib: null },
+    ]);
+  });
+
+  it("traz a nota automática e os códigos fiscais do cardápio", async () => {
+    const r = await loadInvoiceReport("est1", "2026-12-01", "2026-12-01");
+    expect(m.menuFind.mock.calls[0][0].where).toEqual({ id: { in: ["m1"] }, establishmentId: "est1" });
+    expect(r.rows[0].issuedBy).toBe("auto");
+    expect(r.rows[0].items[0].fiscal).toEqual({
+      ncm: "22011000", cfop: "5102", cst: null, csosn: "102", cest: null, origem: "0", unidade: "UN", cClassTrib: null,
+    });
   });
 
   it("busca só pedidos pagos do bar no período (dia de Brasília)", async () => {

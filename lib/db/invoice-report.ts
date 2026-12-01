@@ -1,6 +1,11 @@
 import { prisma } from "./prisma";
 import { periodRange } from "@/lib/domain/period";
-import { buildInvoiceReport, type InvoiceReport, type PayMethod } from "@/lib/domain/invoice-report";
+import {
+  buildInvoiceReport,
+  type InvoiceReport,
+  type ItemFiscal,
+  type PayMethod,
+} from "@/lib/domain/invoice-report";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 93;
@@ -42,10 +47,42 @@ export async function loadInvoiceReport(
       total: true,
       invoiceIssuedAt: true,
       payment: { select: { method: true } },
+      fiscalDocument: { select: { status: true } },
       splitShares: { select: { amount: true, method: true, paid: true }, orderBy: { personIndex: "asc" } },
-      items: { select: { name: true, qty: true, unitPrice: true }, orderBy: { id: "asc" } },
+      items: {
+        select: {
+          name: true,
+          qty: true,
+          unitPrice: true,
+          menuItemId: true,
+        },
+        orderBy: { id: "asc" },
+      },
     },
   });
+
+  // Códigos fiscais ATUAIS do cardápio (OrderItem não guarda cópia deles).
+  const menuIds = [
+    ...new Set(orders.flatMap((o) => o.items.map((i) => i.menuItemId)).filter((x): x is string => Boolean(x))),
+  ];
+  const menu = menuIds.length
+    ? await prisma.menuItem.findMany({
+        where: { id: { in: menuIds }, establishmentId },
+        select: {
+          id: true, ncm: true, cfop: true, cstIcms: true, csosnIcms: true, cest: true,
+          origem: true, unidadeComercial: true, cClassTrib: true,
+        },
+      })
+    : [];
+  const fiscalOf = new Map<string, ItemFiscal>(
+    menu.map((m) => [
+      m.id,
+      {
+        ncm: m.ncm, cfop: m.cfop, cst: m.cstIcms, csosn: m.csosnIcms, cest: m.cest,
+        origem: m.origem, unidade: m.unidadeComercial, cClassTrib: m.cClassTrib,
+      },
+    ]),
+  );
 
   return buildInvoiceReport(
     orders.map((o) => ({
@@ -59,13 +96,19 @@ export async function loadInvoiceReport(
       platformFee: Number(o.platformFee),
       total: Number(o.total),
       invoiceIssuedAt: o.invoiceIssuedAt,
+      fiscalStatus: o.fiscalDocument?.status ?? null,
       method: (o.payment?.method ?? null) as PayMethod | null,
       shares: o.splitShares.map((s) => ({
         amount: Number(s.amount),
         method: (s.method ?? null) as PayMethod | null,
         paid: s.paid,
       })),
-      items: o.items.map((i) => ({ name: i.name, qty: i.qty, unitPrice: Number(i.unitPrice) })),
+      items: o.items.map((i) => ({
+        name: i.name,
+        qty: i.qty,
+        unitPrice: Number(i.unitPrice),
+        fiscal: (i.menuItemId && fiscalOf.get(i.menuItemId)) || null,
+      })),
     })),
   );
 }

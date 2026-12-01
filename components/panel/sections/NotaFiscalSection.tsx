@@ -7,6 +7,7 @@ import { money, ymd } from "@/lib/panel/helpers";
 import { invoiceReportAction, markInvoiceIssuedAction } from "@/lib/actions/invoice-report";
 import { brDateTime, methodText, type InvoiceReport, type MethodKey } from "@/lib/domain/invoice-report";
 import { usePanel } from "../context";
+import { FiscalSection } from "./FiscalSection";
 
 type Preset = "hoje" | "ontem" | "d7" | "custom";
 const DAY = 24 * 60 * 60 * 1000;
@@ -17,12 +18,37 @@ function presetRange(p: Preset, now: number): { from: string; to: string } {
   return { from: ymd(now), to: ymd(now) };
 }
 
+/** Aba "Nota fiscal": relatório (fase sem custo) + emissão automática (NFC-e). */
+export function NotaFiscalSection() {
+  const t = useTranslations("panel.invoice");
+  const [view, setView] = useState<"report" | "auto">("report");
+  return (
+    <div>
+      <div className="mb-4 inline-flex rounded-xl border-2 border-ink bg-white p-1 shadow-hard">
+        {(["report", "auto"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setView(v)}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-bold ${
+              view === v ? "bg-ink text-sand" : "bg-transparent text-ink/70"
+            }`}
+          >
+            {v === "report" ? t("viewReport") : t("viewAuto")}
+          </button>
+        ))}
+      </div>
+      {view === "report" ? <ReportView /> : <FiscalSection />}
+    </div>
+  );
+}
+
 /**
  * Relatório para nota fiscal (fase sem custo): o bar escolhe o período, baixa
  * a planilha (pra importar no sistema dele) ou o PDF (pro contador), emite as
  * notas fora do Jurandir e marca aqui os pedidos que já tiveram nota.
  */
-export function NotaFiscalSection() {
+function ReportView() {
   const { toast, now } = usePanel();
   const t = useTranslations("panel.invoice");
   const [preset, setPreset] = useState<Preset>("hoje");
@@ -82,7 +108,8 @@ export function NotaFiscalSection() {
 
   const qs = `de=${range.from}&ate=${range.to}`;
   const s = report?.summary;
-  const allSelected = rows.length > 0 && rows.every((r) => sel.has(r.id));
+  const selectable = rows.filter((r) => r.issuedBy !== "auto");
+  const allSelected = selectable.length > 0 && selectable.every((r) => sel.has(r.id));
   const methodLabel = (m: MethodKey) => t(`method.${m}`);
 
   return (
@@ -201,7 +228,9 @@ export function NotaFiscalSection() {
                         type="checkbox"
                         aria-label={t("selectAll")}
                         checked={allSelected}
-                        onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())}
+                        onChange={(e) =>
+                          setSel(e.target.checked ? new Set(rows.filter((r) => r.issuedBy !== "auto").map((r) => r.id)) : new Set())
+                        }
                       />
                     </th>
                     <th className="px-3 py-2">{t("colWhen")}</th>
@@ -221,6 +250,7 @@ export function NotaFiscalSection() {
                           <input
                             type="checkbox"
                             aria-label={t("selectOrder", { n: r.number })}
+                            disabled={r.issuedBy === "auto"}
                             checked={sel.has(r.id)}
                             onChange={(e) =>
                               setSel((prev) => {
@@ -251,16 +281,22 @@ export function NotaFiscalSection() {
                         <td className="px-3 py-2.5 text-xs">{methodText(r)}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right font-bold">{money(r.total)}</td>
                         <td className="px-3 py-2.5">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void mark([r.id], !r.issued)}
-                            className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                              r.issued ? "bg-[#D1FAE5] text-[#065F46]" : "bg-sun/30 text-ink"
-                            }`}
-                          >
-                            {r.issued ? t("issued") : t("pending")}
-                          </button>
+                          {r.issuedBy === "auto" ? (
+                            <span className="whitespace-nowrap rounded-full bg-[#D1FAE5] px-2.5 py-1 text-[11px] font-bold text-[#065F46]">
+                              {t("issuedAuto")}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void mark([r.id], !r.issued)}
+                              className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                r.issued ? "bg-[#D1FAE5] text-[#065F46]" : "bg-sun/30 text-ink"
+                              }`}
+                            >
+                              {r.issued ? t("issued") : t("pending")}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );

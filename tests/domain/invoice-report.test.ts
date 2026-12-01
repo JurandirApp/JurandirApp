@@ -51,8 +51,8 @@ describe("buildInvoiceReport", () => {
       order({ id: "o2", items: [{ name: "Chopp", qty: 3, unitPrice: 15 }] }),
     ]);
     expect(r.summary.byProduct).toEqual([
-      { name: "Chopp", qty: 5, amount: 75 },
-      { name: "Porção de batata", qty: 1, amount: 20 },
+      { name: "Chopp", qty: 5, amount: 75, fiscal: null },
+      { name: "Porção de batata", qty: 1, amount: 20, fiscal: null },
     ]);
   });
 
@@ -79,16 +79,49 @@ describe("buildInvoiceReport", () => {
   });
 });
 
+describe("nota automática e códigos fiscais", () => {
+  it("nota autorizada pela emissão automática conta como emitida (automática)", () => {
+    const r = buildInvoiceReport([
+      order({ fiscalStatus: "AUTHORIZED" }),
+      order({ id: "o2", fiscalStatus: "REJECTED" }),
+      order({ id: "o3", invoiceIssuedAt: AT }),
+    ]);
+    expect(r.rows.map((x) => [x.issued, x.issuedBy])).toEqual([
+      [true, "auto"],
+      [false, null],
+      [true, "manual"],
+    ]);
+    expect(r.summary.issued).toBe(2);
+    expect(r.summary.pending).toBe(1);
+  });
+
+  it("produto leva os códigos fiscais do cardápio", () => {
+    const fiscal = { ncm: "22030000", cfop: "5405", cst: null, csosn: "500", cest: "0302100", origem: "0", unidade: "UN", cClassTrib: null };
+    const r = buildInvoiceReport([order({ items: [{ name: "Chopp", qty: 2, unitPrice: 15, fiscal }] })]);
+    expect(r.summary.byProduct[0].fiscal).toEqual(fiscal);
+  });
+});
+
 describe("invoiceReportCsv", () => {
+  it("colunas fiscais preenchidas quando o item tem códigos", () => {
+    const fiscal = { ncm: "22030000", cfop: "5405", cst: null, csosn: "500", cest: "0302100", origem: "0", unidade: "UN", cClassTrib: "000001" };
+    const csv = invoiceReportCsv(
+      buildInvoiceReport([order({ fiscalStatus: "AUTHORIZED", items: [{ name: "Chopp", qty: 1, unitPrice: 15, fiscal }] })]),
+    );
+    const [header, line] = csv.slice(1).trim().split("\r\n");
+    expect(header.endsWith(";Nota emitida;NCM;CFOP;CST/CSOSN;CEST;Origem;Unidade;cClassTrib")).toBe(true);
+    expect(line.endsWith(";Sim (automática);22030000;5405;500;0302100;0;UN;000001")).toBe(true);
+  });
+
   it("uma linha por item, separador ; e valores no formato brasileiro", () => {
     const csv = invoiceReportCsv(buildInvoiceReport([order()]));
     expect(csv.startsWith("﻿")).toBe(true);
     const lines = csv.slice(1).trim().split("\r\n");
     expect(lines[0]).toBe(
-      "Pedido;Código;Data;Hora;Mesa;Item;Quantidade;Preço unitário;Total do item;Subtotal do pedido;Taxa de serviço;Taxa Jurandir;Total pago;Forma de pagamento;Nota emitida",
+      "Pedido;Código;Data;Hora;Mesa;Item;Quantidade;Preço unitário;Total do item;Subtotal do pedido;Taxa de serviço;Taxa Jurandir;Total pago;Forma de pagamento;Nota emitida;NCM;CFOP;CST/CSOSN;CEST;Origem;Unidade;cClassTrib",
     );
     expect(lines[1]).toBe(
-      "101;PED-ABC;01/12/2026;21:35;Mesa 4;Chopp;2;15,00;30,00;50,00;5,00;0,55;55,55;Pix;Não",
+      "101;PED-ABC;01/12/2026;21:35;Mesa 4;Chopp;2;15,00;30,00;50,00;5,00;0,55;55,55;Pix;Não;;;;;;;",
     );
     expect(lines[2]).toContain(";Porção de batata;1;20,00;20,00;");
     expect(lines).toHaveLength(3);
@@ -107,6 +140,6 @@ describe("invoiceReportCsv", () => {
         order({ method: null, shares: [{ amount: 30, method: "PIX", paid: true }, { amount: 25.55, method: "CREDIT", paid: true }], invoiceIssuedAt: AT }),
       ]),
     );
-    expect(csv).toContain(";Dividida (Pix + Crédito);Sim");
+    expect(csv).toContain(";Dividida (Pix + Crédito);Sim;");
   });
 });

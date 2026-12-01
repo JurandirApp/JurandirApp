@@ -95,7 +95,11 @@ export default async function RelatorioNfPage({
         <table className="w-full border-collapse">
           <tbody>
             {s.byProduct.map((p) => (
-              <Row key={p.name} k={`${p.qty}× ${p.name}`} v={money(p.amount)} />
+              <Row
+                key={p.name}
+                k={`${p.qty}× ${p.name}${p.fiscal?.ncm ? ` · NCM ${p.fiscal.ncm}` : ""}${p.fiscal?.cfop ? ` · CFOP ${p.fiscal.cfop}` : ""}`}
+                v={money(p.amount)}
+              />
             ))}
           </tbody>
         </table>
@@ -132,7 +136,7 @@ export default async function RelatorioNfPage({
                   </td>
                   <td className="py-1 pr-2">{methodText(r)}</td>
                   <td className="whitespace-nowrap py-1 pr-2 text-right font-bold">{money(r.total)}</td>
-                  <td className="py-1">{r.issued ? t("issued") : t("pending")}</td>
+                  <td className="py-1">{r.issuedBy === "auto" ? t("issuedAuto") : r.issued ? t("issued") : t("pending")}</td>
                 </tr>
               );
             })}

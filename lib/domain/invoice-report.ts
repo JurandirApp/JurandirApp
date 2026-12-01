@@ -7,6 +7,20 @@
 export type PayMethod = "PIX" | "CREDIT" | "DEBIT" | "USDC";
 export type MethodKey = "PIX" | "CREDIT" | "DEBIT" | "OTHER";
 
+/** Códigos fiscais do produto (do cardápio; preenchidos pelo contador). */
+export type ItemFiscal = {
+  ncm: string | null;
+  cfop: string | null;
+  cst: string | null;
+  csosn: string | null;
+  cest: string | null;
+  origem: string | null;
+  unidade: string | null;
+  cClassTrib: string | null;
+};
+
+export type FiscalDocStatus = "QUEUED" | "PROCESSING" | "AUTHORIZED" | "REJECTED" | "ERROR";
+
 export type ReportOrderInput = {
   id: string;
   number: number;
@@ -18,11 +32,13 @@ export type ReportOrderInput = {
   platformFee: number;
   total: number;
   invoiceIssuedAt: Date | null;
+  /** Estado da nota da emissão automática (null = sem nota automática). */
+  fiscalStatus?: FiscalDocStatus | null;
   /** Forma do pagamento único (null em conta dividida). */
   method: PayMethod | null;
   /** Partes da conta dividida (vazio = pagamento único). */
   shares: { amount: number; method: PayMethod | null; paid: boolean }[];
-  items: { name: string; qty: number; unitPrice: number }[];
+  items: { name: string; qty: number; unitPrice: number; fiscal?: ItemFiscal | null }[];
 };
 
 export type ReportRow = {
@@ -31,7 +47,7 @@ export type ReportRow = {
   code: string;
   at: Date;
   table: string;
-  items: { name: string; qty: number; unitPrice: number; amount: number }[];
+  items: { name: string; qty: number; unitPrice: number; amount: number; fiscal: ItemFiscal | null }[];
   subtotal: number;
   serviceFee: number;
   platformFee: number;
@@ -39,6 +55,8 @@ export type ReportRow = {
   methods: MethodKey[];
   split: boolean;
   issued: boolean;
+  /** "auto" = autorizada pela emissão do Jurandir; "manual" = o bar marcou. */
+  issuedBy: "auto" | "manual" | null;
 };
 
 export type InvoiceReport = {
@@ -52,7 +70,7 @@ export type InvoiceReport = {
     issued: number;
     pending: number;
     byMethod: Record<MethodKey, number>;
-    byProduct: { name: string; qty: number; amount: number }[];
+    byProduct: { name: string; qty: number; amount: number; fiscal: ItemFiscal | null }[];
   };
 };
 
@@ -62,11 +80,13 @@ const key = (m: PayMethod | null): MethodKey =>
 
 export function buildInvoiceReport(orders: ReportOrderInput[]): InvoiceReport {
   const byMethod: Record<MethodKey, number> = { PIX: 0, CREDIT: 0, DEBIT: 0, OTHER: 0 };
-  const products = new Map<string, { name: string; qty: number; amount: number }>();
+  const products = new Map<string, { name: string; qty: number; amount: number; fiscal: ItemFiscal | null }>();
   const sorted = [...orders].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   const rows: ReportRow[] = sorted.map((o) => {
     const split = o.shares.length > 0;
+    const issuedBy: ReportRow["issuedBy"] =
+      o.fiscalStatus === "AUTHORIZED" ? "auto" : o.invoiceIssuedAt != null ? "manual" : null;
     const methods: MethodKey[] = [];
     if (split) {
       for (const s of o.shares) {
@@ -82,11 +102,13 @@ export function buildInvoiceReport(orders: ReportOrderInput[]): InvoiceReport {
     }
     const items = o.items.map((i) => {
       const amount = r2(i.qty * i.unitPrice);
-      const p = products.get(i.name) ?? { name: i.name, qty: 0, amount: 0 };
+      const fiscal = i.fiscal ?? null;
+      const p = products.get(i.name) ?? { name: i.name, qty: 0, amount: 0, fiscal };
       p.qty += i.qty;
       p.amount = r2(p.amount + amount);
+      if (!p.fiscal && fiscal) p.fiscal = fiscal;
       products.set(i.name, p);
-      return { ...i, amount };
+      return { name: i.name, qty: i.qty, unitPrice: i.unitPrice, amount, fiscal };
     });
     return {
       id: o.id,
@@ -101,7 +123,8 @@ export function buildInvoiceReport(orders: ReportOrderInput[]): InvoiceReport {
       total: o.total,
       methods,
       split,
-      issued: o.invoiceIssuedAt != null,
+      issued: issuedBy != null,
+      issuedBy,
     };
   });
 
@@ -159,7 +182,8 @@ function cell(v: string | number): string {
 const CSV_HEADER = [
   "Pedido", "Código", "Data", "Hora", "Mesa", "Item", "Quantidade", "Preço unitário",
   "Total do item", "Subtotal do pedido", "Taxa de serviço", "Taxa Jurandir", "Total pago",
-  "Forma de pagamento", "Nota emitida",
+  "Forma de pagamento", "Nota emitida", "NCM", "CFOP", "CST/CSOSN", "CEST", "Origem", "Unidade",
+  "cClassTrib",
 ];
 
 /** Planilha (CSV que o Excel brasileiro abre direto): uma linha por item. */
@@ -172,7 +196,10 @@ export function invoiceReportCsv(report: InvoiceReport): string {
         [
           r.number, r.code, date, time, r.table, i.name, i.qty, brMoney(i.unitPrice),
           brMoney(i.amount), brMoney(r.subtotal), brMoney(r.serviceFee), brMoney(r.platformFee),
-          brMoney(r.total), methodText(r), r.issued ? "Sim" : "Não",
+          brMoney(r.total), methodText(r),
+          r.issuedBy === "auto" ? "Sim (automática)" : r.issued ? "Sim" : "Não",
+          i.fiscal?.ncm ?? "", i.fiscal?.cfop ?? "", i.fiscal?.cst ?? i.fiscal?.csosn ?? "",
+          i.fiscal?.cest ?? "", i.fiscal?.origem ?? "", i.fiscal?.unidade ?? "", i.fiscal?.cClassTrib ?? "",
         ].map(cell).join(";"),
       );
     }
