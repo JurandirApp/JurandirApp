@@ -1,5 +1,5 @@
 import { createOrder, getOrdersByIds, cancelPendingOrder } from "@/lib/db/orders";
-import { isClosedError } from "@/lib/domain/order-errors";
+import { OrderError, isClosedError } from "@/lib/domain/order-errors";
 import { KitchenClosedError } from "@/lib/domain/kitchen";
 import { reconcileOrder } from "@/lib/db/payments";
 import { orderCreateSchema } from "@/lib/validation";
@@ -41,11 +41,28 @@ export async function POST(req: Request): Promise<Response> {
 
   try {
     const created = await createOrder(parsed.data);
-    return Response.json({ order: toClientOrder(created) }, { status: 201, headers: CORS });
+    // Conta dividida flexível: token de quem abriu (edita valores) + link de cada parte.
+    const ownerToken = (created as { splitOwnerToken?: string }).splitOwnerToken;
+    const split = ownerToken
+      ? {
+          ownerToken,
+          shares: created.splitShares.map((s) => ({
+            personIndex: s.personIndex,
+            code: s.code,
+            amount: Number(s.amount),
+            label: s.label,
+          })),
+        }
+      : undefined;
+    return Response.json({ order: toClientOrder(created), ...(split ? { split } : {}) }, { status: 201, headers: CORS });
   } catch (e) {
     // Bar fechado agora → 409 { error: "closed" } (o app mostra o aviso).
     if (isClosedError(e)) {
       return Response.json({ error: "closed" }, { status: 409, headers: CORS });
+    }
+    // Plano de conta dividida inválido (soma, mínimo, itens…) → 422 com o código.
+    if (e instanceof OrderError && e.code.startsWith("split_")) {
+      return Response.json({ error: e.code }, { status: 422, headers: CORS });
     }
     if (e instanceof KitchenClosedError) {
       return Response.json({ error: "kitchenClosed" }, { status: 409, headers: CORS });
