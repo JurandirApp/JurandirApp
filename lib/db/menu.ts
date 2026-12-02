@@ -175,3 +175,83 @@ export async function bulkAdjustPrices(
   if (writes.length > 0) await prisma.$transaction(writes);
   return { changes, applied: true };
 }
+
+// ---- Usadas pelo conector MCP (sempre escopadas por establishmentId) --------
+
+/** Campos editáveis de um item (sem id/estabelecimento/adicionais). */
+export type MenuItemPatch = Partial<{
+  name: string;
+  description: string | null;
+  price: number;
+  oldPrice: number | null;
+  category: string;
+  subcategory: string;
+  active: boolean;
+  measure: number | null;
+  unit: string | null;
+  ncm: string | null;
+  cest: string | null;
+  cfop: string | null;
+  origem: string | null;
+  cstIcms: string | null;
+  csosnIcms: string | null;
+  cClassTrib: string | null;
+  unidadeComercial: string | null;
+}>;
+
+/** Atualização parcial. false = item não existe neste bar. */
+export async function patchMenuItem(establishmentId: string, id: string, patch: MenuItemPatch): Promise<boolean> {
+  const data = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+  if (Object.keys(data).length === 0) return true;
+  const r = await prisma.menuItem.updateMany({ where: { id, establishmentId }, data });
+  return r.count > 0;
+}
+
+export async function setItemsActive(establishmentId: string, ids: string[], active: boolean): Promise<number> {
+  const r = await prisma.menuItem.updateMany({ where: { id: { in: ids }, establishmentId }, data: { active } });
+  return r.count;
+}
+
+export async function deleteMenuItems(establishmentId: string, ids: string[]): Promise<number> {
+  const r = await prisma.menuItem.deleteMany({ where: { id: { in: ids }, establishmentId } });
+  return r.count;
+}
+
+export type OptionGroupInput = {
+  name: string;
+  required: boolean;
+  minSelect: number;
+  maxSelect: number;
+  options: { name: string; priceDelta: number; active: boolean }[];
+};
+
+/** Substitui os grupos de adicionais do item (atômico). false = item não é do bar. */
+export async function setItemOptionGroups(
+  establishmentId: string,
+  itemId: string,
+  groups: OptionGroupInput[],
+): Promise<boolean> {
+  const own = await prisma.menuItem.findFirst({ where: { id: itemId, establishmentId }, select: { id: true } });
+  if (!own) return false;
+  await prisma.$transaction([
+    prisma.menuItemOptionGroup.deleteMany({ where: { menuItemId: itemId } }),
+    prisma.menuItem.update({
+      where: { id: itemId },
+      data: {
+        optionGroups: {
+          create: groups.map((g, gi) => ({
+            name: g.name,
+            required: g.required,
+            minSelect: g.minSelect,
+            maxSelect: g.maxSelect,
+            sortOrder: gi,
+            options: {
+              create: g.options.map((o, oi) => ({ name: o.name, priceDelta: o.priceDelta, active: o.active, sortOrder: oi })),
+            },
+          })),
+        },
+      },
+    }),
+  ]);
+  return true;
+}
