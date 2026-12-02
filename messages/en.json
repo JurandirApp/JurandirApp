@@ -1556,5 +1556,31 @@
       "pix": "Pix",
       "usdc": "USDC"
     }
+  },
+  "mcpAuth": {
+    "metaTitle": "Connect AI assistant · Jurandir",
+    "invalid": "This connection request is invalid or has expired. Go back to your AI assistant and try connecting again.",
+    "title": "<b>{client}</b> wants to access your venue on Jurandir",
+    "canTitle": "It will be able to:",
+    "can1": "Create and edit the menu",
+    "can2": "Follow orders and sales",
+    "can3": "Check the printer",
+    "can4": "Adjust tables, kitchen and venue profile",
+    "cantTitle": "It will never be able to:",
+    "cant1": "Touch payments or payout accounts",
+    "cant2": "Change your password",
+    "cant3": "Delete your account",
+    "loginHint": "Sign in with your venue login to allow it.",
+    "email": "Email or username",
+    "password": "Password",
+    "allow": "Sign in and allow",
+    "allowing": "Connecting…",
+    "cancel": "Cancel",
+    "errors": {
+      "invalidCredentials": "Wrong email or password.",
+      "notEstablishment": "Use the venue login. Admin and waiter accounts cannot connect assistants.",
+      "invalidRequest": "Invalid connection request. Try connecting again from the assistant.",
+      "generic": "Could not connect right now. Please try again."
+    }
   }
 }

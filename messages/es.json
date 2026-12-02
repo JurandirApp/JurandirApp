@@ -1583,5 +1583,31 @@
       "pix": "Pix",
       "usdc": "USDC"
     }
+  },
+  "mcpAuth": {
+    "metaTitle": "Conectar asistente de IA · Jurandir",
+    "invalid": "Esta solicitud de conexión no es válida o expiró. Vuelve a tu asistente de IA e intenta conectar de nuevo.",
+    "title": "<b>{client}</b> quiere acceder a tu establecimiento en Jurandir",
+    "canTitle": "Podrá:",
+    "can1": "Crear y editar el menú",
+    "can2": "Seguir pedidos y ventas",
+    "can3": "Consultar la impresora",
+    "can4": "Ajustar mesas, cocina y perfil del local",
+    "cantTitle": "Nunca podrá:",
+    "cant1": "Tocar pagos o cuentas de cobro",
+    "cant2": "Cambiar tu contraseña",
+    "cant3": "Eliminar tu cuenta",
+    "loginHint": "Ingresa con el usuario de tu establecimiento para permitirlo.",
+    "email": "Correo o usuario",
+    "password": "Contraseña",
+    "allow": "Ingresar y permitir",
+    "allowing": "Conectando…",
+    "cancel": "Cancelar",
+    "errors": {
+      "invalidCredentials": "Correo o contraseña incorrectos.",
+      "notEstablishment": "Usa el usuario del establecimiento. Las cuentas de administrador y de mesero no pueden conectar asistentes.",
+      "invalidRequest": "Solicitud de conexión no válida. Intenta conectar de nuevo desde el asistente.",
+      "generic": "No se pudo conectar ahora. Inténtalo de nuevo."
+    }
   }
 }
