@@ -210,3 +210,17 @@ describe("cardapio_adicionais", () => {
     expect(r.isError).toBe(true);
   });
 });
+
+describe("cardapio_link_fotos", () => {
+  it("devolve o link de 24 h do bar e quantos itens estão sem foto", async () => {
+    process.env.AUTH_SECRET = "test-secret-test-secret-test-secret-123";
+    process.env.APP_BASE_URL = "https://jurandir.app.br";
+    const t = txt(await call("cardapio_link_fotos", {}));
+    expect(t).toMatch(/https:\/\/jurandir\.app\.br\/pt\/fotos\?t=/);
+    expect(t).toContain("1 item(ns) sem foto");
+    expect(t).toMatch(/24 h/);
+    const tok = decodeURIComponent(t.match(/t=([^\s]+)/)![1]);
+    const { verifyPhotoLinkToken } = await import("@/lib/mcp/photo-link");
+    expect(await verifyPhotoLinkToken(tok)).toEqual({ establishmentId: "e1", connectionId: "conn1" });
+  });
+});

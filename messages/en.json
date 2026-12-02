@@ -1582,5 +1582,20 @@
       "invalidRequest": "Invalid connection request. Try connecting again from the assistant.",
       "generic": "Could not connect right now. Please try again."
     }
+  },
+  "photoLink": {
+    "metaTitle": "Menu photos · Jurandir",
+    "expired": "This link has expired or was disconnected. Ask your AI assistant for a new one.",
+    "eyebrow": "Menu photos",
+    "hint": "Tap \"Choose photo\" on each item and pick the image from your gallery. It is saved right away.",
+    "missing": "{n} of {total} without a photo",
+    "filterMissing": "No photo",
+    "filterAll": "All",
+    "allDone": "Every item already has a photo. 🎉",
+    "choose": "Choose photo",
+    "change": "Change",
+    "sending": "Uploading…",
+    "saved": "Photo saved",
+    "error": "That didn't work. Try another photo."
   }
 }

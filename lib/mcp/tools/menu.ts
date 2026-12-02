@@ -14,6 +14,7 @@ import {
 import { CATS } from "@/lib/data/panel";
 import { McpUserError, type McpCtx } from "../context";
 import { guard, text } from "../result";
+import { photoLinkUrl, signPhotoLinkToken } from "../photo-link";
 
 export const brl = (v: number) =>
   `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -324,6 +325,30 @@ export function registerMenuTools(server: McpServer, ctx: McpCtx): void {
         }
         await ctx.audit("cardapio_reajustar_precos", `Reajustou ${res.changes.length} itens em ${a.percentual > 0 ? "+" : ""}${a.percentual}%`);
         return text([`Preços atualizados (${res.changes.length} itens):`, ...lines].join("\n"));
+      }),
+  );
+
+  server.registerTool(
+    "cardapio_link_fotos",
+    {
+      title: "Link para enviar fotos",
+      description:
+        "Gera um link (válido por 24 h) onde o usuário escolhe, do celular, a foto de cada item do cardápio. Entregue o link ao usuário — fotos não podem ser enviadas pelo chat.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    () =>
+      guard(async () => {
+        const rows = await listMenu(est);
+        const missing = rows.filter((r) => !r.photo).length;
+        const url = photoLinkUrl(await signPhotoLinkToken(est, ctx.connectionId));
+        return text(
+          [
+            `Link para enviar as fotos (vale 24 h): ${url}`,
+            `${missing} item(ns) sem foto de ${rows.length}.`,
+            "Na página, o usuário toca em cada item e escolhe a foto da galeria; ela é salva na hora.",
+          ].join("\n"),
+        );
       }),
   );
 

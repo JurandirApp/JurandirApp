@@ -1609,5 +1609,20 @@
       "invalidRequest": "Solicitud de conexión no válida. Intenta conectar de nuevo desde el asistente.",
       "generic": "No se pudo conectar ahora. Inténtalo de nuevo."
     }
+  },
+  "photoLink": {
+    "metaTitle": "Fotos del menú · Jurandir",
+    "expired": "Este enlace expiró o fue desconectado. Pide uno nuevo a tu asistente de IA.",
+    "eyebrow": "Fotos del menú",
+    "hint": "Toca \"Elegir foto\" en cada producto y toma la imagen de la galería. Se guarda al instante.",
+    "missing": "{n} de {total} sin foto",
+    "filterMissing": "Sin foto",
+    "filterAll": "Todos",
+    "allDone": "Todos los productos ya tienen foto. 🎉",
+    "choose": "Elegir foto",
+    "change": "Cambiar",
+    "sending": "Subiendo…",
+    "saved": "Foto guardada",
+    "error": "No funcionó. Prueba con otra foto."
   }
 }

@@ -1582,5 +1582,20 @@
       "invalidRequest": "Pedido de conexão inválido. Tente conectar de novo pelo assistente.",
       "generic": "Não foi possível conectar agora. Tente de novo."
     }
+  },
+  "photoLink": {
+    "metaTitle": "Fotos do cardápio · Jurandir",
+    "expired": "Este link expirou ou foi desconectado. Peça um novo ao seu assistente de IA.",
+    "eyebrow": "Fotos do cardápio",
+    "hint": "Toque em \"Escolher foto\" em cada item e pegue a imagem da galeria. Ela é salva na hora.",
+    "missing": "{n} de {total} sem foto",
+    "filterMissing": "Sem foto",
+    "filterAll": "Todos",
+    "allDone": "Todos os itens já têm foto. 🎉",
+    "choose": "Escolher foto",
+    "change": "Trocar",
+    "sending": "Enviando…",
+    "saved": "Foto salva",
+    "error": "Não deu certo. Tente outra foto."
   }
 }
