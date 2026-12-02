@@ -76,6 +76,7 @@ import { QrSection } from "./sections/QrSection";
 import { KpisSection } from "./sections/KpisSection";
 import { AuditoriaSection } from "./sections/AuditoriaSection";
 import { NotaFiscalSection } from "./sections/NotaFiscalSection";
+import { IaSection } from "./sections/IaSection";
 import { PerfilSection } from "./sections/PerfilSection";
 import { ConfigSection } from "./sections/ConfigSection";
 import { ItemEditorModal } from "./modals/ItemEditorModal";
@@ -893,6 +894,7 @@ export function PanelApp({
             {tab === "kpis" && <KpisSection />}
             {tab === "auditoria" && <AuditoriaSection />}
             {tab === "notas" && <NotaFiscalSection />}
+            {tab === "ia" && <IaSection />}
             {tab === "perfil" && <PerfilSection />}
             {tab === "config" && (
               <ConfigSection kitchen={kitchen} onKitchenSaved={setKitchen} />

@@ -229,6 +229,7 @@
         "kpis": "KPIs",
         "auditoria": "Audit",
         "notas": "Invoices",
+        "ia": "AI connections",
         "perfil": "Profile",
         "config": "Settings"
       }
@@ -1597,5 +1598,31 @@
     "sending": "Uploading…",
     "saved": "Photo saved",
     "error": "That didn't work. Try another photo."
+  },
+  "panelIa": {
+    "howTitle": "Connect your AI assistant",
+    "howIntro": "Add your menu from a photo, follow orders and more by chatting with Claude, ChatGPT or Gemini. Use this address:",
+    "copy": "Copy",
+    "copied": "Copied",
+    "step1": "In Claude: Settings → Connectors → Add custom connector.",
+    "step2": "Paste the address above and give it a name, e.g. \"Jurandir\".",
+    "step3": "Click Connect and sign in with this venue's login.",
+    "step4": "Done: ask, for example, \"add the menu from this photo\".",
+    "safety": "The assistant never touches payments, payout accounts or your password, and cannot delete the account. Changing the password disconnects every assistant.",
+    "connectionsTitle": "Connected assistants",
+    "loading": "Loading…",
+    "loadError": "Could not load the connections.",
+    "none": "No assistant connected.",
+    "connectedAt": "connected on {when}",
+    "lastUsed": "last used {when}",
+    "disconnectedAt": "disconnected on {when}",
+    "disconnect": "Disconnect",
+    "historyTitle": "Change history",
+    "historyEmpty": "The assistant hasn't changed anything yet.",
+    "colWhen": "When",
+    "colWho": "Assistant",
+    "colWhat": "What it did",
+    "confirmTitle": "Disconnect assistant?",
+    "confirmBody": "{client} loses access to your venue right away. To use it again you need to connect once more."
   }
 }

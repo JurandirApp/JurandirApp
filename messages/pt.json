@@ -229,6 +229,7 @@
         "kpis": "KPIs",
         "auditoria": "Auditoria",
         "notas": "Nota fiscal",
+        "ia": "Conexões com IA",
         "perfil": "Perfil",
         "config": "Config"
       }
@@ -1597,5 +1598,31 @@
     "sending": "Enviando…",
     "saved": "Foto salva",
     "error": "Não deu certo. Tente outra foto."
+  },
+  "panelIa": {
+    "howTitle": "Conecte o seu assistente de IA",
+    "howIntro": "Cadastre o cardápio por foto, acompanhe pedidos e mais, conversando com o Claude, o ChatGPT ou o Gemini. Use este endereço:",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "step1": "No Claude: Configurações → Conectores → Adicionar conector personalizado.",
+    "step2": "Cole o endereço acima e dê um nome, por exemplo \"Jurandir\".",
+    "step3": "Clique em Conectar e entre com o login deste estabelecimento.",
+    "step4": "Pronto: peça, por exemplo, \"cadastre o cardápio desta foto\".",
+    "safety": "O assistente nunca acessa pagamentos, contas de recebimento, a sua senha nem pode excluir a conta. Trocar a senha desconecta todos os assistentes.",
+    "connectionsTitle": "Assistentes conectados",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar as conexões.",
+    "none": "Nenhum assistente conectado.",
+    "connectedAt": "conectado em {when}",
+    "lastUsed": "último uso {when}",
+    "disconnectedAt": "desconectado em {when}",
+    "disconnect": "Desconectar",
+    "historyTitle": "Histórico de alterações",
+    "historyEmpty": "O assistente ainda não alterou nada.",
+    "colWhen": "Quando",
+    "colWho": "Assistente",
+    "colWhat": "O que fez",
+    "confirmTitle": "Desconectar assistente?",
+    "confirmBody": "O {client} perde o acesso ao seu estabelecimento na hora. Para usar de novo, é preciso conectar outra vez."
   }
 }

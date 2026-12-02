@@ -22,6 +22,7 @@ export type TabId =
   | "kpis"
   | "auditoria"
   | "notas"
+  | "ia"
   | "perfil"
   | "config";
 
@@ -221,6 +222,7 @@ export const TABS: [TabId, string][] = [
   ["kpis", "trending_up"],
   ["auditoria", "receipt_long"],
   ["notas", "request_quote"],
+  ["ia", "smart_toy"],
   ["perfil", "storefront"],
   ["config", "settings"],
 ];
