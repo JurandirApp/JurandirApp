@@ -140,13 +140,31 @@ export function scaleFromOrders(
   });
 }
 
-/** Last 12 months as { value: "YYYY-MM", label: "Julho de 2026" / "July 2026" / "Julio de 2026" }. */
+/** "YYYY-MM" deslocado `delta` meses (atravessa o ano). */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * Meses do atual pra trás como { value: "YYYY-MM", label: "Julho de 2026" }.
+ * Pelo menos 12; se `oldestTs` (1º pedido) for mais antigo, vai até o mês dele.
+ */
 export function monthOptions(
   now: number,
   locale = "pt",
+  oldestTs?: number,
 ): { value: string; label: string }[] {
   const intl = locale === "en" ? "en-US" : locale === "es" ? "es-419" : "pt-BR";
-  return Array.from({ length: 12 }, (_, i) => {
+  let count = 12;
+  if (oldestTs != null && oldestTs < now) {
+    const a = new Date(now);
+    const b = new Date(oldestTs);
+    const span = (a.getFullYear() - b.getFullYear()) * 12 + (a.getMonth() - b.getMonth()) + 1;
+    count = Math.max(12, span);
+  }
+  return Array.from({ length: count }, (_, i) => {
     const dd = new Date(now);
     dd.setDate(1);
     dd.setMonth(dd.getMonth() - i);

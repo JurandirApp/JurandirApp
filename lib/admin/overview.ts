@@ -19,6 +19,22 @@ export const METHOD: Record<string, string> = {
 
 export const num = (v: unknown): number => Number(v ?? 0);
 
+/**
+ * Janela de um mês "YYYY-MM" no horário de Brasília (UTC-3 fixo):
+ * [01 00:00 BRT, 01 do mês seguinte 00:00 BRT). `null` se o valor for inválido.
+ */
+export function monthWindow(month: string): { from: Date; to: Date } | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  if (mo < 1 || mo > 12) return null;
+  return {
+    from: new Date(Date.UTC(y, mo - 1, 1, 3)),
+    to: new Date(Date.UTC(y, mo, 1, 3)),
+  };
+}
+
 export interface OverviewOrder {
   establishmentId: string;
   status: string;

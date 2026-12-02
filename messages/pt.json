@@ -1070,7 +1070,9 @@
       "dia": "Dia",
       "semana": "Semana",
       "quinzena": "Quinzena",
-      "mes": "Mês"
+      "mes": "Mês",
+      "prevMonth": "Mês anterior",
+      "nextMonth": "Próximo mês"
     },
     "dashboard": {
       "gmv": "GMV da plataforma",

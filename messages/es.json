@@ -1086,7 +1086,9 @@
       "dia": "Día",
       "semana": "Semana",
       "quinzena": "Quincena",
-      "mes": "Mes"
+      "mes": "Mes",
+      "prevMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente"
     },
     "dashboard": {
       "gmv": "GMV de la plataforma",

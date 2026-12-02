@@ -1,6 +1,6 @@
 import { authAdmin } from "@/lib/auth/bearer";
 import { getAdminEstablishments, listAllOrders } from "@/lib/db/admin";
-import { aggregatePlatformOverview, METHOD, num } from "@/lib/admin/overview";
+import { aggregatePlatformOverview, METHOD, monthWindow, num } from "@/lib/admin/overview";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +26,26 @@ export async function GET(req: Request): Promise<Response> {
   const [ests, orders] = await Promise.all([getAdminEstablishments(), listAllOrders()]);
   const estById = new Map(ests.map((e) => [e.id, e]));
 
+  // ?month=YYYY-MM filtra os totais pelo mês (horário de Brasília). Sem ele (ou
+  // inválido) soma tudo — mantém compatível com versões antigas do app.
+  const win = monthWindow(new URL(req.url).searchParams.get("month") ?? "");
+  const inWindow = win
+    ? orders.filter((o) => o.createdAt >= win.from && o.createdAt < win.to)
+    : orders;
+
+  // Mês (BRT) do pedido mais antigo — o app monta o seletor até ele.
+  const oldest = orders.reduce<Date | null>(
+    (min, o) => (min == null || o.createdAt < min ? o.createdAt : min),
+    null,
+  );
+  const firstMonth = oldest
+    ? new Date(oldest.getTime() - 3 * 3600e3).toISOString().slice(0, 7)
+    : null;
+
   // Só pedidos PAGOS entram nos totais (GMV/taxas/contagem/método) — ver
   // aggregatePlatformOverview. Antes somava tudo, inclusive AWAITING_PAYMENT.
   const { perEst, byPayment, gmvTotal, feesTotal, paidOrders } =
-    aggregatePlatformOverview(orders);
+    aggregatePlatformOverview(inWindow);
 
   const establishments = ests.map((e) => {
     const a = perEst.get(e.id) ?? { orders: 0, gmv: 0, fees: 0 };
@@ -71,6 +87,7 @@ export async function GET(req: Request): Promise<Response> {
       establishments,
       byPayment,
       totals: { gmv: gmvTotal, fees: feesTotal, orders: paidOrders, count: ests.length },
+      firstMonth,
       backlog,
     },
     { headers: CORS },

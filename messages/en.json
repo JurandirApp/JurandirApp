@@ -1070,7 +1070,9 @@
       "dia": "Day",
       "semana": "Week",
       "quinzena": "Fortnight",
-      "mes": "Month"
+      "mes": "Month",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month"
     },
     "dashboard": {
       "gmv": "Platform GMV",
