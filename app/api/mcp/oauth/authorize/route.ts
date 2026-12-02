@@ -27,7 +27,9 @@ export async function GET(req: Request): Promise<Response> {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
   }
-  const target = new URL(`${mcpBaseUrl()}/${pickLocale(req)}/mcp/autorizar`);
+  const locale = pickLocale(req);
+  // Português é o padrão e não leva prefixo (localePrefix "as-needed").
+  const target = new URL(`${mcpBaseUrl()}${locale === "pt" ? "" : `/${locale}`}/mcp/autorizar`);
   target.search = url.search;
   return Response.redirect(target.toString(), 302);
 }

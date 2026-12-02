@@ -216,7 +216,7 @@ describe("cardapio_link_fotos", () => {
     process.env.AUTH_SECRET = "test-secret-test-secret-test-secret-123";
     process.env.APP_BASE_URL = "https://jurandir.app.br";
     const t = txt(await call("cardapio_link_fotos", {}));
-    expect(t).toMatch(/https:\/\/jurandir\.app\.br\/pt\/fotos\?t=/);
+    expect(t).toMatch(/https:\/\/jurandir\.app\.br\/fotos\?t=/);
     expect(t).toContain("1 item(ns) sem foto");
     expect(t).toMatch(/24 h/);
     const tok = decodeURIComponent(t.match(/t=([^\s]+)/)![1]);

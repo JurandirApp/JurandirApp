@@ -1,5 +1,6 @@
 "use server";
 
+import { revokeAllMcpConnections } from "@/lib/mcp/oauth";
 import { randomBytes } from "crypto";
 import { saveKitchenConfig } from "@/lib/db/kitchen";
 import { normalizeQrTentConfig, type QrTentConfig } from "@/lib/domain/qr-tent";
@@ -682,6 +683,8 @@ export async function changePasswordAction(
     return { ok: false, error: "pwWrongCurrent" };
   }
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(parsed.data.next) } });
+  // Senha nova derruba os assistentes de IA conectados (MCP).
+  await revokeAllMcpConnections(s.establishmentId!);
   return { ok: true };
 }
 

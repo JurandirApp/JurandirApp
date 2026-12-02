@@ -1,5 +1,6 @@
 "use server";
 
+import { revokeAllMcpConnections } from "@/lib/mcp/oauth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getSession } from "@/lib/auth/session";
@@ -157,6 +158,8 @@ export async function updateEstablishmentAction(
           : {}),
       },
     });
+    // Admin redefiniu a senha do bar → derruba os assistentes de IA conectados.
+    if (data.password && data.password.length >= 6) await revokeAllMcpConnections(data.id);
   }
   revalidatePath("/admin");
   return { ok: true };

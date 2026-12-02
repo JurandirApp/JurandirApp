@@ -52,7 +52,8 @@ describe("token do link de fotos", () => {
     expect(await verifyPhotoLinkToken(s)).toBeNull();
   });
   it("url do link", () => {
-    expect(photoLinkUrl("TOK")).toBe("https://jurandir.app.br/pt/fotos?t=TOK");
+    expect(photoLinkUrl("TOK")).toBe("https://jurandir.app.br/fotos?t=TOK");
+    expect(photoLinkUrl("TOK", "en")).toBe("https://jurandir.app.br/en/fotos?t=TOK");
   });
 });
 

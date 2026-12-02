@@ -46,7 +46,9 @@ export async function resolvePhotoLink(
 }
 
 export function photoLinkUrl(token: string, locale = "pt"): string {
-  return `${mcpBaseUrl()}/${locale}/fotos?t=${encodeURIComponent(token)}`;
+  // Português é o idioma padrão e não leva prefixo (localePrefix "as-needed").
+  const prefix = locale === "pt" ? "" : `/${locale}`;
+  return `${mcpBaseUrl()}${prefix}/fotos?t=${encodeURIComponent(token)}`;
 }
 
 /** Só aceita imagem enviada pela nossa conta Cloudinary, na pasta do próprio bar. */

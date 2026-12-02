@@ -1,4 +1,5 @@
 import { authEstablishment } from "@/lib/auth/bearer";
+import { revokeAllMcpConnections } from "@/lib/mcp/oauth";
 import { prisma } from "@/lib/db/prisma";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 
@@ -47,5 +48,7 @@ export async function POST(req: Request): Promise<Response> {
     where: { id: user.id },
     data: { passwordHash: await hashPassword(next) },
   });
+  // Senha nova derruba os assistentes de IA conectados (MCP).
+  if (s.establishmentId) await revokeAllMcpConnections(s.establishmentId);
   return Response.json({ ok: true }, { headers: CORS });
 }
