@@ -1,0 +1,88 @@
+-- Conector MCP do estabelecimento (2026-12-02). Aditivo e idempotente.
+-- CreateTable
+CREATE TABLE IF NOT EXISTS "McpClient" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "redirectUris" TEXT[],
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "McpClient_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE IF NOT EXISTS "McpAuthCode" (
+    "id" TEXT NOT NULL,
+    "codeHash" TEXT NOT NULL,
+    "clientId" TEXT NOT NULL,
+    "establishmentId" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "redirectUri" TEXT NOT NULL,
+    "codeChallenge" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "usedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "McpAuthCode_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE IF NOT EXISTS "McpConnection" (
+    "id" TEXT NOT NULL,
+    "establishmentId" TEXT NOT NULL,
+    "clientId" TEXT NOT NULL,
+    "clientName" TEXT NOT NULL,
+    "refreshHash" TEXT NOT NULL,
+    "prevRefreshHash" TEXT,
+    "refreshExpiresAt" TIMESTAMP(3) NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "lastUsedAt" TIMESTAMP(3),
+    "revokedAt" TIMESTAMP(3),
+
+    CONSTRAINT "McpConnection_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE IF NOT EXISTS "McpAuditLog" (
+    "id" TEXT NOT NULL,
+    "connectionId" TEXT NOT NULL,
+    "establishmentId" TEXT NOT NULL,
+    "tool" TEXT NOT NULL,
+    "summary" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "McpAuditLog_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX IF NOT EXISTS "McpAuthCode_codeHash_key" ON "McpAuthCode"("codeHash");
+
+-- CreateIndex
+CREATE UNIQUE INDEX IF NOT EXISTS "McpConnection_refreshHash_key" ON "McpConnection"("refreshHash");
+
+-- CreateIndex
+CREATE UNIQUE INDEX IF NOT EXISTS "McpConnection_prevRefreshHash_key" ON "McpConnection"("prevRefreshHash");
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "McpConnection_establishmentId_idx" ON "McpConnection"("establishmentId");
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "McpAuditLog_connectionId_createdAt_idx" ON "McpAuditLog"("connectionId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX IF NOT EXISTS "McpAuditLog_establishmentId_createdAt_idx" ON "McpAuditLog"("establishmentId", "createdAt");
+
+-- AddForeignKey
+DO $$ BEGIN ALTER TABLE "McpAuthCode" ADD CONSTRAINT "McpAuthCode_clientId_fkey" FOREIGN KEY ("clientId") REFERENCES "McpClient"("id") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- AddForeignKey
+DO $$ BEGIN ALTER TABLE "McpAuthCode" ADD CONSTRAINT "McpAuthCode_establishmentId_fkey" FOREIGN KEY ("establishmentId") REFERENCES "Establishment"("id") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- AddForeignKey
+DO $$ BEGIN ALTER TABLE "McpConnection" ADD CONSTRAINT "McpConnection_establishmentId_fkey" FOREIGN KEY ("establishmentId") REFERENCES "Establishment"("id") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- AddForeignKey
+DO $$ BEGIN ALTER TABLE "McpConnection" ADD CONSTRAINT "McpConnection_clientId_fkey" FOREIGN KEY ("clientId") REFERENCES "McpClient"("id") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- AddForeignKey
+DO $$ BEGIN ALTER TABLE "McpAuditLog" ADD CONSTRAINT "McpAuditLog_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "McpConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+

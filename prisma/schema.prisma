@@ -231,6 +231,8 @@ model Establishment {
   printers     Printer[]
   helpRequests HelpRequest[]
   fiscalDocuments FiscalDocument[]
+  mcpConnections  McpConnection[]
+  mcpAuthCodes    McpAuthCode[]
 }
 
 model User {
@@ -595,4 +597,67 @@ model DiagEvent {
   data      Json
 
   @@index([createdAt])
+}
+
+// ---- Conector MCP (assistente de IA do estabelecimento) --------------------
+
+/// Cliente OAuth registrado dinamicamente (Claude, ChatGPT, Gemini…).
+model McpClient {
+  id           String   @id @default(cuid())
+  name         String
+  redirectUris String[]
+  createdAt    DateTime @default(now())
+
+  authCodes   McpAuthCode[]
+  connections McpConnection[]
+}
+
+/// Código de autorização OAuth (5 min, uso único). Só o hash é guardado.
+model McpAuthCode {
+  id              String        @id @default(cuid())
+  codeHash        String        @unique
+  clientId        String
+  client          McpClient     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  userId          String
+  redirectUri     String
+  codeChallenge   String
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime      @default(now())
+}
+
+/// Conexão de um assistente com um bar. Revogável; refresh token rotativo (hash).
+model McpConnection {
+  id               String        @id @default(cuid())
+  establishmentId  String
+  establishment    Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  clientId         String
+  client           McpClient     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientName       String
+  refreshHash      String        @unique
+  prevRefreshHash  String?       @unique
+  refreshExpiresAt DateTime
+  createdAt        DateTime      @default(now())
+  lastUsedAt       DateTime?
+  revokedAt        DateTime?
+
+  auditLogs McpAuditLog[]
+
+  @@index([establishmentId])
+}
+
+/// Histórico do que o assistente alterou.
+model McpAuditLog {
+  id              String        @id @default(cuid())
+  connectionId    String
+  connection      McpConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  establishmentId String
+  tool            String
+  summary         String
+  createdAt       DateTime      @default(now())
+
+  @@index([connectionId, createdAt])
+  @@index([establishmentId, createdAt])
 }
