@@ -3,7 +3,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
 import { verifyReportToken } from "@/lib/auth/report-link";
-import { getEstablishment } from "@/lib/db/panel";
+import { verifyPrintToken } from "@/lib/auth/print-link";
+import { getEstablishment } from "@/lib/db/panel";
 import { loadInvoiceReport } from "@/lib/db/invoice-report";
 import { brDateTime, methodText, type MethodKey } from "@/lib/domain/invoice-report";
 import { money } from "@/lib/panel/helpers";
@@ -33,7 +34,8 @@ export default async function RelatorioNfPage({
   const { locale } = await params;
   const sp = await searchParams;
   setRequestLocale(locale);
-  // Link do conector de IA (?t=): bar + período vêm do token, não da URL.
+  // ?t= do conector de IA: bar + período vêm do token. ?t= do app: só o bar
+  // vem do token (período na URL). Sem ?t=: sessão do painel.
   const grant = sp.t ? await verifyReportToken(sp.t) : null;
   let estId: string;
   let de: string;
@@ -41,12 +43,15 @@ export default async function RelatorioNfPage({
   if (grant) {
     ({ establishmentId: estId, from: de, to: ate } = grant);
   } else {
-    const session = await getSession();
-    if (sp.t || session?.role !== "ESTABLISHMENT" || !session.establishmentId) {
+    const fromLink = sp.t ? await verifyPrintToken(sp.t, "invoice-report") : null;
+    const session = fromLink || sp.t ? null : await getSession();
+    const id =
+      fromLink ?? (session?.role === "ESTABLISHMENT" && session.establishmentId ? session.establishmentId : null);
+    if (!id) {
       redirect({ href: "/login", locale });
       return null;
     }
-    estId = session.establishmentId;
+    estId = id;
     de = sp.de ?? "";
     ate = sp.ate ?? "";
   }
@@ -69,10 +74,14 @@ export default async function RelatorioNfPage({
     <div className="min-h-screen bg-white px-6 py-6 text-[13px] text-ink print:p-0">
       <style>{`@media print { @page { size: A4; margin: 12mm; } }`}</style>
       <div className="mx-auto mb-5 flex max-w-[900px] flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href="/painel" className="inline-flex items-center gap-1 text-sm font-semibold text-ink/60 no-underline">
-          <Icon name="arrow_back" size={16} />
-          {t("back")}
-        </Link>
+        {fromLink ? (
+          <span />
+        ) : (
+          <Link href="/painel" className="inline-flex items-center gap-1 text-sm font-semibold text-ink/60 no-underline">
+            <Icon name="arrow_back" size={16} />
+            {t("back")}
+          </Link>
+        )}
         <PrintButton label={t("print")} />
       </div>
 

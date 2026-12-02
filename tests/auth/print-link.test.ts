@@ -18,6 +18,12 @@ describe("link temporário de impressão do QR (app)", () => {
     const t = await signPrintToken("est_1");
     expect(await verifyPrintToken(t.slice(0, -2) + "xx")).toBeNull();
   });
+  it("link do relatório não abre o display e vice-versa", async () => {
+    const rel = await signPrintToken("est_1", undefined, "invoice-report");
+    expect(await verifyPrintToken(rel, "invoice-report")).toBe("est_1");
+    expect(await verifyPrintToken(rel)).toBeNull();
+    expect(await verifyPrintToken(await signPrintToken("est_1"), "invoice-report")).toBeNull();
+  });
   it("sessão comum não serve como link, nem o link serve como sessão", async () => {
     const sess = await signSession({ sub: "u1", role: "ESTABLISHMENT", establishmentId: "est_1", name: "x" });
     expect(await verifyPrintToken(sess)).toBeNull();
