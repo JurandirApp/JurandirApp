@@ -5,17 +5,22 @@ const m = vi.hoisted(() => ({
   userFind: vi.fn(),
   codeCreate: vi.fn(),
   verifyPassword: vi.fn(),
+  attemptCount: vi.fn(),
+  attemptCreate: vi.fn(),
+  headers: vi.fn(),
 }));
+vi.mock("next/headers", () => ({ headers: m.headers }));
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     mcpClient: { findUnique: m.clientFind },
     user: { findUnique: m.userFind },
     mcpAuthCode: { create: m.codeCreate },
+    mcpLoginAttempt: { count: m.attemptCount, create: m.attemptCreate },
   },
 }));
 vi.mock("@/lib/auth/password", () => ({ verifyPassword: m.verifyPassword }));
 
-import { validateAuthorizeParams, type AuthorizeParams } from "@/lib/mcp/authorize";
+import { validateAuthorizeParams, redirectTarget, type AuthorizeParams } from "@/lib/mcp/authorize";
 import { authorizeMcpAction } from "@/lib/actions/mcp-authorize";
 
 const CLIENT = { id: "cl_1", name: "Claude", redirectUris: ["https://claude.ai/api/mcp/auth_callback"] };
@@ -28,6 +33,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.clientFind.mockResolvedValue(CLIENT);
   m.codeCreate.mockResolvedValue({});
+  m.attemptCount.mockResolvedValue(0);
+  m.attemptCreate.mockResolvedValue({});
+  m.headers.mockResolvedValue(new Headers({ "x-forwarded-for": "200.1.2.3, 10.0.0.1" }));
 });
 
 const qs = (over: Record<string, string | null> = {}) => {
@@ -113,6 +121,33 @@ describe("authorizeMcpAction", () => {
     expect(data.establishmentId).toBe("e1");
     expect(data.codeHash).not.toBe(u.searchParams.get("code")); // só o hash vai pro banco
   });
+  it("usuário inexistente ainda compara a senha (tempo igual, não revela quais e-mails existem)", async () => {
+    m.userFind.mockResolvedValue(null);
+    m.verifyPassword.mockResolvedValue(false);
+    await authorizeMcpAction(params, "nao@x.com", "x");
+    expect(m.verifyPassword).toHaveBeenCalledTimes(1);
+  });
+  it("senha errada registra a tentativa por e-mail e por IP", async () => {
+    m.userFind.mockResolvedValue(user("ESTABLISHMENT"));
+    m.verifyPassword.mockResolvedValue(false);
+    await authorizeMcpAction(params, " BAR@x.com ", "x");
+    const keys = m.attemptCreate.mock.calls.map((c) => c[0].data.key).sort();
+    expect(keys).toEqual(["email:bar@x.com", "ip:200.1.2.3"]);
+  });
+  it("muitas tentativas erradas → bloqueia sem nem conferir a senha", async () => {
+    m.attemptCount.mockResolvedValue(10);
+    m.userFind.mockResolvedValue(user("ESTABLISHMENT"));
+    m.verifyPassword.mockResolvedValue(true);
+    expect(await authorizeMcpAction(params, "bar@x.com", "certa")).toEqual({ ok: false, error: "tooManyAttempts" });
+    expect(m.verifyPassword).not.toHaveBeenCalled();
+    expect(m.codeCreate).not.toHaveBeenCalled();
+  });
+  it("login certo não registra tentativa", async () => {
+    m.userFind.mockResolvedValue(user("ESTABLISHMENT"));
+    m.verifyPassword.mockResolvedValue(true);
+    await authorizeMcpAction(params, "bar@x.com", "x");
+    expect(m.attemptCreate).not.toHaveBeenCalled();
+  });
   it("cliente que sumiu / redirect adulterado → invalidRequest", async () => {
     m.clientFind.mockResolvedValue(null);
     expect(await authorizeMcpAction(params, "a@x.com", "x")).toEqual({ ok: false, error: "invalidRequest" });
@@ -120,5 +155,20 @@ describe("authorizeMcpAction", () => {
     expect(
       await authorizeMcpAction({ ...params, redirectUri: "https://evil.com/cb" }, "a@x.com", "x"),
     ).toEqual({ ok: false, error: "invalidRequest" });
+  });
+});
+
+describe("redirectTarget (tela de permissão mostra pra onde vai)", () => {
+  it.each([
+    ["https://claude.ai/api/mcp/auth_callback", "claude.ai", true],
+    ["https://claude.com/api/mcp/auth_callback", "claude.com", true],
+    ["https://chatgpt.com/connector_platform_oauth_redirect", "chatgpt.com", true],
+    ["https://gemini.google.com/cb", "gemini.google.com", true],
+    ["http://localhost:6274/oauth/callback", "localhost", true],
+    ["http://127.0.0.1:33418/callback", "127.0.0.1", true],
+    ["https://evil.example/cb", "evil.example", false],
+    ["https://claude.ai.evil.example/cb", "claude.ai.evil.example", false],
+  ])("%s → %s (%s)", (uri, host, known) => {
+    expect(redirectTarget(uri)).toEqual({ host, known });
   });
 });

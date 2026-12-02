@@ -2,6 +2,7 @@
 
 import { getSession } from "@/lib/auth/session";
 import { listMcpAudit, listMcpConnections, revokeMcpConnection } from "@/lib/db/mcp";
+import { mcpResource } from "@/lib/mcp/oauth";
 
 async function requireEst(): Promise<string> {
   const s = await getSession();
@@ -10,6 +11,8 @@ async function requireEst(): Promise<string> {
 }
 
 export type McpPanelData = {
+  /** Endereço do conector — o mesmo "resource" que o OAuth anuncia. */
+  connectorUrl: string;
   connections: { id: string; clientName: string; createdAt: number; lastUsedAt: number | null; revokedAt: number | null }[];
   audit: { tool: string; summary: string; clientName: string; createdAt: number }[];
 };
@@ -19,6 +22,7 @@ export async function listMcpConnectionsAction(): Promise<McpPanelData> {
   const est = await requireEst();
   const [conns, audit] = await Promise.all([listMcpConnections(est), listMcpAudit(est)]);
   return {
+    connectorUrl: mcpResource(),
     connections: conns.map((c) => ({
       id: c.id,
       clientName: c.clientName,

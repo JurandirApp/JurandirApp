@@ -98,6 +98,21 @@ describe("cardapio_criar_itens", () => {
     expect(ctx.audit.mock.calls[0][1]).toContain("2 itens");
     expect(txt(r)).toContain("cardapio_link_fotos");
   });
+  it("falha no meio do lote → diz o que foi criado, onde parou, e audita o que entrou", async () => {
+    db.upsertMenuItem
+      .mockImplementationOnce(async (i: { name: string }) => ({ id: `new-${i.name}` }))
+      .mockRejectedValueOnce(new Error("db caiu"));
+    const r = await call("cardapio_criar_itens", { itens: ITENS, confirmar: true });
+    const t = txt(r);
+    expect(r.isError).toBe(true);
+    expect(t).toContain("Chopp Pilsen");
+    expect(t).toMatch(/Criados 1 de 2/);
+    expect(t).toMatch(/falhou em "Batata frita"/i);
+    expect(t).not.toContain("db caiu");
+    expect(ctx.audit).toHaveBeenCalledTimes(1);
+    expect(ctx.audit.mock.calls[0][1]).toContain("Chopp Pilsen");
+    expect(ctx.audit.mock.calls[0][1]).not.toContain("Batata frita");
+  });
   it("categoria fora da lista → erro, nada criado", async () => {
     const r = await call("cardapio_criar_itens", {
       itens: [{ nome: "X", preco: 1, categoria: "Bebidas", subcategoria: "Pizzas" }],

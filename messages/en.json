@@ -1562,6 +1562,8 @@
     "metaTitle": "Connect AI assistant · Jurandir",
     "invalid": "This connection request is invalid or has expired. Go back to your AI assistant and try connecting again.",
     "title": "<b>{client}</b> wants to access your venue on Jurandir",
+    "sentTo": "After you allow, you will be sent to <b>{host}</b>.",
+    "unverified": "Warning: {host} is not an assistant we recognize. Only continue if you started this connection yourself just now.",
     "canTitle": "It will be able to:",
     "can1": "Create and edit the menu",
     "can2": "Follow orders and sales",
@@ -1578,6 +1580,7 @@
     "allowing": "Connecting…",
     "cancel": "Cancel",
     "errors": {
+      "tooManyAttempts": "Too many failed attempts. Wait 15 minutes and try again.",
       "invalidCredentials": "Wrong email or password.",
       "notEstablishment": "Use the venue login. Admin and waiter accounts cannot connect assistants.",
       "invalidRequest": "Invalid connection request. Try connecting again from the assistant.",

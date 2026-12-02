@@ -1562,6 +1562,8 @@
     "metaTitle": "Conectar assistente de IA · Jurandir",
     "invalid": "Este pedido de conexão é inválido ou expirou. Volte ao seu assistente de IA e tente conectar de novo.",
     "title": "<b>{client}</b> quer acessar o seu estabelecimento no Jurandir",
+    "sentTo": "Depois de permitir, você volta para <b>{host}</b>.",
+    "unverified": "Atenção: {host} não é um assistente que conhecemos. Só continue se foi você que pediu essa conexão agora.",
     "canTitle": "Ele poderá:",
     "can1": "Cadastrar e editar o cardápio",
     "can2": "Acompanhar pedidos e vendas",
@@ -1578,6 +1580,7 @@
     "allowing": "Conectando…",
     "cancel": "Cancelar",
     "errors": {
+      "tooManyAttempts": "Muitas tentativas erradas. Aguarde 15 minutos e tente de novo.",
       "invalidCredentials": "E-mail ou senha incorretos.",
       "notEstablishment": "Use o login do estabelecimento. Contas de administrador e de garçom não podem conectar assistentes.",
       "invalidRequest": "Pedido de conexão inválido. Tente conectar de novo pelo assistente.",

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
 import { authorizeMcpAction } from "@/lib/actions/mcp-authorize";
 import type { AuthorizeParams } from "@/lib/mcp/authorize";
+import { redirectTarget } from "@/lib/mcp/redirect-target";
 
 /** Tela "{cliente} quer acessar o seu estabelecimento" + login do bar. */
 export function AuthorizeForm({ clientName, params }: { clientName: string; params: AuthorizeParams }) {
@@ -44,6 +45,7 @@ export function AuthorizeForm({ clientName, params }: { clientName: string; para
     window.location.href = u.toString();
   };
 
+  const target = redirectTarget(params.redirectUri);
   const can = ["can1", "can2", "can3", "can4"] as const;
   const cant = ["cant1", "cant2", "cant3"] as const;
 
@@ -58,6 +60,15 @@ export function AuthorizeForm({ clientName, params }: { clientName: string; para
           <h1 className="m-0 font-display text-[20px] font-extrabold leading-tight">
             {t.rich("title", { client: clientName, b: (c) => <span className="text-coral-emph">{c}</span> })}
           </h1>
+          <p className="mb-0 mt-2 text-[13px] text-ink/60">
+            {t.rich("sentTo", { host: target.host, b: (c) => <strong className="text-ink">{c}</strong> })}
+          </p>
+          {!target.known && (
+            <p className="mb-0 mt-3 flex items-start gap-1.5 rounded-2xl border-2 border-[#e11d48] bg-[#fff1f2] p-3 text-[13px] font-semibold leading-[1.45] text-[#9f1239]">
+              <Icon name="warning" size={16} className="mt-[1px] shrink-0" />
+              {t("unverified", { host: target.host })}
+            </p>
+          )}
 
           <div className="mt-4 rounded-2xl bg-dune-50 p-4 text-[13px] leading-[1.5]">
             <p className="m-0 font-bold text-ink">{t("canTitle")}</p>

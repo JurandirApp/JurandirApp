@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 import { verifyPassword } from "@/lib/auth/password";
 import { MCP_CODE_TTL_MS, randomToken, sha256Hex } from "@/lib/mcp/oauth";
@@ -7,7 +8,20 @@ import type { AuthorizeParams } from "@/lib/mcp/authorize";
 
 export type AuthorizeMcpResult =
   | { ok: true; redirectTo: string }
-  | { ok: false; error: "invalidCredentials" | "notEstablishment" | "invalidRequest" };
+  | { ok: false; error: "invalidCredentials" | "notEstablishment" | "invalidRequest" | "tooManyAttempts" };
+
+/** Janela e limites de tentativas erradas na tela de permissão. */
+export const MCP_LOGIN_WINDOW_MS = 15 * 60_000;
+const MAX_FAILS_PER_EMAIL = 10;
+const MAX_FAILS_PER_IP = 30;
+/** Hash bcrypt descartável: e-mail inexistente custa o mesmo tempo que senha errada. */
+const DUMMY_HASH = "$2a$10$GApIe5SwQ.F4KRHfyHHXiulKSq/OR/kNujINptRoReX0LajolCfiC";
+
+async function clientIp(): Promise<string | null> {
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "";
+  return ip || null;
+}
 
 /**
  * Tela "Permitir acesso": confere login e senha do ESTABELECIMENTO (admin e
@@ -28,8 +42,22 @@ export async function authorizeMcpAction(
     return { ok: false, error: "invalidRequest" };
   }
 
-  const user = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+  const normEmail = email.trim().toLowerCase();
+  const ip = await clientIp();
+  const keys = [`email:${normEmail}`, ...(ip ? [`ip:${ip}`] : [])];
+  const since = new Date(Date.now() - MCP_LOGIN_WINDOW_MS);
+  const [emailFails, ipFails] = await Promise.all([
+    prisma.mcpLoginAttempt.count({ where: { key: keys[0], createdAt: { gte: since } } }),
+    ip ? prisma.mcpLoginAttempt.count({ where: { key: `ip:${ip}`, createdAt: { gte: since } } }) : 0,
+  ]);
+  if (emailFails >= MAX_FAILS_PER_EMAIL || ipFails >= MAX_FAILS_PER_IP) {
+    return { ok: false, error: "tooManyAttempts" };
+  }
+
+  const user = await prisma.user.findUnique({ where: { email: normEmail } });
+  const passOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !passOk) {
+    await Promise.all(keys.map((key) => prisma.mcpLoginAttempt.create({ data: { key } })));
     return { ok: false, error: "invalidCredentials" };
   }
   if (user.role !== "ESTABLISHMENT" || !user.establishmentId) {

@@ -146,12 +146,31 @@ describe("refresh_token", () => {
     expect(r.status).toBe(200);
     const d = await r.json();
     expect(d.refresh_token).not.toBe("R1");
-    const upd = m.connUpdate.mock.calls[0][0];
+    const upd = m.connUpdateMany.mock.calls[0][0];
+    expect(upd.where).toEqual({ id: "conn1", refreshHash: sha256Hex("R1"), revokedAt: null });
     expect(upd.data.refreshHash).toBe(sha256Hex(d.refresh_token));
     expect(upd.data.prevRefreshHash).toBe(sha256Hex("R1"));
+    expect(upd.data.rotatedAt).toBeInstanceOf(Date);
+  });
+  it("duas renovações simultâneas: a que perde a corrida → invalid_grant, sem revogar", async () => {
+    m.connFindFirst.mockResolvedValueOnce(conn());
+    m.connUpdateMany.mockResolvedValueOnce({ count: 0 });
+    const r = await post({ grant_type: "refresh_token", refresh_token: "R1", client_id: "cl_1" });
+    expect((await r.json()).error).toBe("invalid_grant");
+    expect(m.connUpdate).not.toHaveBeenCalled();
+  });
+  it("refresh anterior reapresentado logo após a rotação (retry) → invalid_grant, sem revogar", async () => {
+    m.connFindFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(conn({ prevRefreshHash: sha256Hex("R0"), rotatedAt: new Date(Date.now() - 10_000) }));
+    const r = await post({ grant_type: "refresh_token", refresh_token: "R0", client_id: "cl_1" });
+    expect((await r.json()).error).toBe("invalid_grant");
+    expect(m.connUpdate).not.toHaveBeenCalled();
   });
   it("refresh antigo reusado → invalid_grant e revoga a conexão", async () => {
-    m.connFindFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(conn({ prevRefreshHash: sha256Hex("R0") }));
+    m.connFindFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(conn({ prevRefreshHash: sha256Hex("R0"), rotatedAt: new Date(Date.now() - 300_000) }));
     const r = await post({ grant_type: "refresh_token", refresh_token: "R0", client_id: "cl_1" });
     expect((await r.json()).error).toBe("invalid_grant");
     expect(m.connUpdate).toHaveBeenCalledWith({

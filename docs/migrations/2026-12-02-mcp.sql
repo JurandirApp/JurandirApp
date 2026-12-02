@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS "McpConnection" (
     "clientName" TEXT NOT NULL,
     "refreshHash" TEXT NOT NULL,
     "prevRefreshHash" TEXT,
+    "rotatedAt" TIMESTAMP(3),
     "refreshExpiresAt" TIMESTAMP(3) NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastUsedAt" TIMESTAMP(3),
@@ -86,3 +87,15 @@ DO $$ BEGIN ALTER TABLE "McpConnection" ADD CONSTRAINT "McpConnection_clientId_f
 -- AddForeignKey
 DO $$ BEGIN ALTER TABLE "McpAuditLog" ADD CONSTRAINT "McpAuditLog_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "McpConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+-- Revisão final: instante da última rotação do refresh (janela de tolerância).
+ALTER TABLE "McpConnection" ADD COLUMN IF NOT EXISTS "rotatedAt" TIMESTAMP(3);
+
+-- Revisão final: tentativas erradas de login na tela de permissão.
+CREATE TABLE IF NOT EXISTS "McpLoginAttempt" (
+    "id" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "McpLoginAttempt_pkey" PRIMARY KEY ("id")
+);
+CREATE INDEX IF NOT EXISTS "McpLoginAttempt_key_createdAt_idx" ON "McpLoginAttempt"("key", "createdAt");

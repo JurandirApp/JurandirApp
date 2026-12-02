@@ -146,25 +146,55 @@ export function registerMenuTools(server: McpServer, ctx: McpCtx): void {
           );
         }
         await ctx.assertWriteBudget();
-        const created: string[] = [];
-        for (const i of resolved) {
-          const r = await upsertMenuItem({
-            establishmentId: est,
-            name: i.nome.trim(),
-            description: i.descricao,
-            price: i.preco,
-            category: i.categoria,
-            subcategory: i.sub,
-            active: true,
-            measure: i.medida ?? null,
-            unit: i.unidade ?? null,
-            optionGroups: i.adicionais ? toGroups(i.adicionais) : undefined,
-          });
-          if (r) created.push(`${r.id} ${i.nome}`);
+        const created: { id: string; nome: string }[] = [];
+        let failedIdx = -1;
+        try {
+          for (const [idx, i] of resolved.entries()) {
+            failedIdx = idx;
+            const r = await upsertMenuItem({
+              establishmentId: est,
+              name: i.nome.trim(),
+              description: i.descricao,
+              price: i.preco,
+              category: i.categoria,
+              subcategory: i.sub,
+              active: true,
+              measure: i.medida ?? null,
+              unit: i.unidade ?? null,
+              optionGroups: i.adicionais ? toGroups(i.adicionais) : undefined,
+            });
+            if (r) created.push({ id: r.id, nome: i.nome });
+            failedIdx = -1;
+          }
+        } catch (e) {
+          console.error("[mcp] cardapio_criar_itens parou no meio do lote", e);
+        } finally {
+          // Audita o que de fato entrou, mesmo se o lote parou no meio.
+          if (created.length) {
+            await ctx.audit("cardapio_criar_itens", `Criou ${created.length} itens: ${created.map((c) => c.nome).join(", ")}`);
+          }
         }
-        await ctx.audit("cardapio_criar_itens", `Criou ${created.length} itens: ${resolved.map((i) => i.nome).join(", ")}`);
+        const list = created.map((c) => `- ${c.id} ${c.nome}`);
+        if (failedIdx >= 0) {
+          const notCreated = resolved.slice(failedIdx).map((i) => i.nome);
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text",
+                text: [
+                  `Criados ${created.length} de ${resolved.length} itens; falhou em "${resolved[failedIdx].nome}".`,
+                  ...list,
+                  "",
+                  `Não criados: ${notCreated.join(", ")}.`,
+                  "Para continuar, chame de novo só com os itens não criados (não repita os já criados).",
+                ].join("\n"),
+              },
+            ],
+          };
+        }
         return text(
-          [`Criados ${created.length} itens.`, ...created.map((c) => `- ${c}`), "", "Para as fotos, use cardapio_link_fotos e mande o link ao usuário."].join("\n"),
+          [`Criados ${created.length} itens.`, ...list, "", "Para as fotos, use cardapio_link_fotos e mande o link ao usuário."].join("\n"),
         );
       }),
   );

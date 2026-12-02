@@ -8,6 +8,9 @@ import {
   verifyPkceS256,
 } from "./oauth";
 
+/** Janela após a rotação em que reapresentar o refresh anterior não revoga (retry benigno). */
+export const MCP_REFRESH_GRACE_MS = 60_000;
+
 export type TokenResult =
   | { ok: true; body: Record<string, unknown> }
   | { ok: false; error: "invalid_grant" | "invalid_request" | "unsupported_grant_type" };
@@ -68,8 +71,10 @@ export async function refreshTokens(f: Record<string, string>): Promise<TokenRes
   const conn = await prisma.mcpConnection.findFirst({ where: { refreshHash: hash } });
   if (!conn) {
     // Refresh já girado sendo reusado = possível vazamento → derruba a conexão.
+    // Exceção: logo após a rotação (retry de rede / chamadas paralelas) só recusa.
     const stale = await prisma.mcpConnection.findFirst({ where: { prevRefreshHash: hash } });
-    if (stale && !stale.revokedAt) {
+    const inGrace = stale?.rotatedAt && Date.now() - stale.rotatedAt.getTime() < MCP_REFRESH_GRACE_MS;
+    if (stale && !stale.revokedAt && !inGrace) {
       await prisma.mcpConnection.update({ where: { id: stale.id }, data: { revokedAt: new Date() } });
     }
     return { ok: false, error: "invalid_grant" };
@@ -82,15 +87,20 @@ export async function refreshTokens(f: Record<string, string>): Promise<TokenRes
     return { ok: false, error: "invalid_grant" };
   }
 
+  // Troca atômica: só gira se o refresh ainda for o atual (duas renovações
+  // simultâneas com o mesmo token → só uma vence; a outra recebe invalid_grant).
   const next = randomToken();
-  await prisma.mcpConnection.update({
-    where: { id: conn.id },
+  const now = new Date();
+  const rotated = await prisma.mcpConnection.updateMany({
+    where: { id: conn.id, refreshHash: hash, revokedAt: null },
     data: {
       refreshHash: sha256Hex(next),
       prevRefreshHash: hash,
-      refreshExpiresAt: new Date(Date.now() + MCP_REFRESH_TTL_MS),
-      lastUsedAt: new Date(),
+      rotatedAt: now,
+      refreshExpiresAt: new Date(now.getTime() + MCP_REFRESH_TTL_MS),
+      lastUsedAt: now,
     },
   });
+  if (rotated.count === 0) return { ok: false, error: "invalid_grant" };
   return { ok: true, body: await issue(conn.id, conn.establishmentId, next) };
 }

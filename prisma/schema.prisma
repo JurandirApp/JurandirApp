@@ -638,6 +638,7 @@ model McpConnection {
   clientName       String
   refreshHash      String        @unique
   prevRefreshHash  String?       @unique
+  rotatedAt        DateTime?
   refreshExpiresAt DateTime
   createdAt        DateTime      @default(now())
   lastUsedAt       DateTime?
@@ -646,6 +647,15 @@ model McpConnection {
   auditLogs McpAuditLog[]
 
   @@index([establishmentId])
+}
+
+/// Tentativas erradas de login na tela de permissão do MCP (limite por e-mail e IP).
+model McpLoginAttempt {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
 }
 
 /// Histórico do que o assistente alterou.

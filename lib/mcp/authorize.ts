@@ -28,3 +28,5 @@ export function validateAuthorizeParams(
   const state = p.get("state") ?? undefined;
   return { ok: true, params: { clientId, redirectUri, codeChallenge, ...(state ? { state } : {}) } };
 }
+
+export { redirectTarget } from "./redirect-target";

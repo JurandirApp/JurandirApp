@@ -11,7 +11,6 @@ import {
 } from "@/lib/actions/mcp-connections";
 import { ConfirmDialog } from "../modals/ConfirmDialog";
 
-const MCP_URL = "https://jurandir.app.br/api/mcp";
 
 function when(ms: number): string {
   const { date, time } = brDateTime(new Date(ms));
@@ -45,9 +44,13 @@ export function IaSection() {
     };
   }, []);
 
+  // Mesmo endereço que o OAuth anuncia (APP_BASE_URL) — vem do servidor.
+  const connectorUrl = data?.connectorUrl ?? "";
+
   const copy = async () => {
+    if (!connectorUrl) return;
     try {
-      await navigator.clipboard.writeText(MCP_URL);
+      await navigator.clipboard.writeText(connectorUrl);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -68,11 +71,12 @@ export function IaSection() {
         <p className="mb-0 mt-2 text-[14px] leading-[1.55] text-ink/70">{t("howIntro")}</p>
         <div className="mt-3 flex items-center gap-2">
           <code className="flex-1 truncate rounded-xl border-2 border-ink/15 bg-dune-50 px-3 py-2 text-[13px] font-semibold">
-            {MCP_URL}
+            {connectorUrl || "…"}
           </code>
           <button
             type="button"
             onClick={copy}
+            disabled={!connectorUrl}
             className="flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-[13px] font-bold text-sand"
           >
             <Icon name={copied ? "check" : "content_copy"} size={16} />
