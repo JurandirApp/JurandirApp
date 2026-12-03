@@ -11,8 +11,17 @@ export const MCP_ACCESS_TTL_SEC = 60 * 60; // 1 h
 export const MCP_REFRESH_TTL_MS = 90 * 24 * 3600e3; // 90 dias
 export const MCP_CODE_TTL_MS = 5 * 60e3; // 5 min
 
+/** Domínio do conector (issuer/resource do OAuth e links das ferramentas).
+ *  Separado de APP_BASE_URL (usado pelos pagamentos): em produção é sempre o
+ *  domínio público jurandir.app.br; MCP_BASE_URL sobrescreve; preview/local
+ *  seguem APP_BASE_URL. */
 export function mcpBaseUrl(): string {
-  return (process.env.APP_BASE_URL ?? "https://jurandir.app.br").replace(/\/$/, "");
+  const base =
+    process.env.MCP_BASE_URL ||
+    (process.env.VERCEL_ENV === "production" ? "https://jurandir.app.br" : undefined) ||
+    process.env.APP_BASE_URL ||
+    "https://jurandir.app.br";
+  return base.replace(/\/$/, "");
 }
 
 export function mcpResource(): string {

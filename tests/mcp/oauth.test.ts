@@ -64,3 +64,36 @@ describe("sha256Hex", () => {
     expect(sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
+
+describe("mcpBaseUrl — domínio do conector", () => {
+  const keys = ["MCP_BASE_URL", "APP_BASE_URL", "VERCEL_ENV"] as const;
+  const withEnv = (env: Partial<Record<(typeof keys)[number], string>>, fn: () => void) => {
+    const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    for (const k of keys) delete process.env[k];
+    Object.assign(process.env, env);
+    try {
+      fn();
+    } finally {
+      for (const k of keys) {
+        if (saved[k] === undefined) delete process.env[k];
+        else process.env[k] = saved[k];
+      }
+    }
+  };
+
+  it("em produção usa jurandir.app.br mesmo com APP_BASE_URL na Vercel (pagamentos não mudam)", () => {
+    withEnv({ VERCEL_ENV: "production", APP_BASE_URL: "https://jurandir-app.vercel.app" }, () => {
+      expect(mcpResource()).toBe("https://jurandir.app.br/api/mcp");
+    });
+  });
+  it("MCP_BASE_URL manda em tudo (sem barra final)", () => {
+    withEnv({ VERCEL_ENV: "production", MCP_BASE_URL: "https://outro.exemplo.br/" }, () => {
+      expect(mcpResource()).toBe("https://outro.exemplo.br/api/mcp");
+    });
+  });
+  it("fora de produção segue APP_BASE_URL (preview/local)", () => {
+    withEnv({ VERCEL_ENV: "preview", APP_BASE_URL: "https://preview.vercel.app" }, () => {
+      expect(mcpResource()).toBe("https://preview.vercel.app/api/mcp");
+    });
+  });
+});
