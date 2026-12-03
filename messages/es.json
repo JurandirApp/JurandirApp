@@ -1233,6 +1233,9 @@
       "colTotal": "Total"
     },
     "editor": {
+      "cityNeedsState": "Hay más de una ciudad con ese nombre. Elige el estado.",
+      "cityUnknown": "Ciudad no encontrada en ese estado. Revisa el nombre y el estado.",
+      "state": "Estado",
       "titleNew": "Nuevo establecimiento",
       "titleEdit": "Editar establecimiento",
       "waiterModule": "Módulo del Mesero",
@@ -1251,8 +1254,8 @@
       "logoNotConfigured": "Carga no configurada. Revisa las claves de Cloudinary en el .env.",
       "logoUploadFailed": "No se pudo subir el logo. Inténtalo de nuevo.",
       "tipo": "Tipo de establecimiento",
-      "city": "Ciudad / Estado",
-      "cityPh": "Ej.: Maringá/PR",
+      "city": "Ciudad",
+      "cityPh": "Ej.: Itajaí",
       "neighborhood": "Barrio",
       "neighborhoodPh": "Ej.: Zona 7",
       "posto": "Puesto de playa",

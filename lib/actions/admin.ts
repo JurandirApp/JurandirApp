@@ -1,6 +1,7 @@
 "use server";
 
 import { revokeAllMcpConnections } from "@/lib/mcp/oauth";
+import { cityForSave } from "@/lib/geo/br-city";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getSession } from "@/lib/auth/session";
@@ -64,6 +65,8 @@ export async function createEstablishmentAction(
   const data = establishmentUpsertSchema.parse(input);
   if (!data.password || data.password.length < 6)
     return { ok: false, error: "passwordRequired" };
+  const cityR = cityForSave(data.city, data.state);
+  if (!cityR.ok) return { ok: false, error: cityR.error };
   const existing = await prisma.user.findUnique({ where: { email: data.user.toLowerCase() } });
   if (existing) return { ok: false, error: "emailTaken" };
 
@@ -73,7 +76,7 @@ export async function createEstablishmentAction(
       name: data.name,
       owner: data.owner,
       type: data.type,
-      city: data.city || "—",
+      city: cityR.city,
       neighborhood: data.neighborhood || null,
       posto: data.posto || null,
       radiusM: data.radiusM ? Number(data.radiusM) : null,
@@ -120,13 +123,15 @@ export async function updateEstablishmentAction(
   await assertAdmin();
   const data = establishmentUpsertSchema.parse(input);
   if (!data.id) return { ok: false, error: "missingId" };
+  const cityR = cityForSave(data.city, data.state);
+  if (!cityR.ok) return { ok: false, error: cityR.error };
   await prisma.establishment.update({
     where: { id: data.id },
     data: {
       name: data.name,
       owner: data.owner,
       type: data.type,
-      city: data.city || "—",
+      city: cityR.city,
       neighborhood: data.neighborhood || null,
       posto: data.posto || null,
       radiusM: data.radiusM ? Number(data.radiusM) : null,

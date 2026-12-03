@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { signEstablishmentLogoUploadAction } from "@/lib/actions/admin";
 import { BEACH_TYPES, EST_TYPES, PLANS, type AdminEst } from "@/lib/data/admin";
+import { BR_STATES, citiesOf } from "@/lib/geo/br-city";
 
 const MAX_LOGO_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -33,6 +34,13 @@ export type RegPayload = {
 
 type Form = Omit<RegPayload, "neigh"> & { neighborhood: string };
 
+/** "Itajaí/SC" → { name: "Itajaí", uf: "SC" }; texto antigo sem UF fica só no nome. */
+function splitCityUf(city: string): { name: string; uf: string } {
+  const m = /^(.*)\/([A-Z]{2})$/.exec(city.trim());
+  if (m) return { name: m[1].trim(), uf: m[2] };
+  return { name: city === "—" ? "" : city, uf: "" };
+}
+
 export function RegEditorModal({
   est,
   onSave,
@@ -53,7 +61,7 @@ export function RegEditorModal({
           name: est.name,
           owner: est.owner,
           tipo: est.tipo,
-          city: est.city,
+          city: splitCityUf(est.city).name,
           neighborhood: est.neigh,
           posto: est.posto,
           radius: est.radius,
@@ -76,6 +84,7 @@ export function RegEditorModal({
           waiterModule: false,
         },
   );
+  const [uf, setUf] = useState(() => (est ? splitCityUf(est.city).uf : ""));
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoErr, setLogoErr] = useState<string | null>(null);
 
@@ -137,7 +146,8 @@ export function RegEditorModal({
         name: form.name,
         owner: form.owner,
         tipo: form.tipo,
-        city: form.city || "—",
+        // O servidor confere na lista do IBGE e grava "Cidade/UF".
+        city: form.city.trim() ? (uf ? `${form.city.trim()}/${uf}` : form.city.trim()) : "—",
         neigh: form.neighborhood,
         posto: form.posto,
         radius: form.radius,
@@ -226,14 +236,39 @@ export function RegEditorModal({
             labelFor={(v) => tTipo(v)}
           />
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t("city")}>
-              <Input value={form.city} onChange={(e) => set("city", e.target.value)} placeholder={t("cityPh")} />
+          <div className="grid grid-cols-[96px_1fr] gap-3">
+            <Field label={t("state")}>
+              <select
+                value={uf}
+                onChange={(e) => setUf(e.target.value)}
+                className="w-full rounded-xl border-2 border-ink/15 bg-white px-2 py-2.5 text-sm text-ink outline-none focus:border-ink"
+              >
+                <option value="">—</option>
+                {BR_STATES.map((s) => (
+                  <option key={s.uf} value={s.uf}>{s.uf}</option>
+                ))}
+              </select>
             </Field>
-            <Field label={t("neighborhood")}>
-              <Input value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)} placeholder={t("neighborhoodPh")} />
+            <Field label={t("city")}>
+              <Input
+                value={form.city}
+                onChange={(e) => set("city", e.target.value)}
+                placeholder={t("cityPh")}
+                list={uf ? `cities-${uf}` : undefined}
+                autoComplete="off"
+              />
+              {uf && (
+                <datalist id={`cities-${uf}`}>
+                  {citiesOf(uf).map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              )}
             </Field>
           </div>
+          <Field label={t("neighborhood")}>
+            <Input value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)} placeholder={t("neighborhoodPh")} />
+          </Field>
 
           {beach && (
             <div className="grid grid-cols-2 gap-3">

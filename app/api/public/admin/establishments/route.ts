@@ -4,6 +4,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { establishmentUpsertSchema } from "@/lib/validation";
 import { establishmentAddressQuery, geocodeAddress } from "@/lib/geo/geocode";
 import { revokeAllMcpConnections } from "@/lib/mcp/oauth";
+import { cityForSave } from "@/lib/geo/br-city";
 
 /** Geocodifica o endereço do bar e grava lat/lng (best-effort; nunca falha o
  *  cadastro se o Google não responder ou não houver chave). */
@@ -60,6 +61,10 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ ok: false, error: "invalid" }, { status: 422, headers: CORS });
   }
   const data = parsed.data;
+  // Cidade padronizada pela lista do IBGE ("Itajaí/SC"); não reconhecida → recusa.
+  const cityR = cityForSave(data.city, data.state);
+  if (!cityR.ok) return Response.json({ ok: false, error: cityR.error }, { status: 422, headers: CORS });
+  const city = cityR.city;
 
   if (!data.id) {
     // criar
@@ -75,7 +80,7 @@ export async function POST(req: Request): Promise<Response> {
         name: data.name,
         owner: data.owner,
         type: data.type,
-        city: data.city || "—",
+        city,
         neighborhood: data.neighborhood || null,
         posto: data.posto || null,
         radiusM: data.radiusM ? Number(data.radiusM) : null,
@@ -102,7 +107,7 @@ export async function POST(req: Request): Promise<Response> {
         establishmentId: est.id,
       },
     });
-    await geocodeEstablishment(est.id, { neighborhood: data.neighborhood, city: data.city });
+    await geocodeEstablishment(est.id, { neighborhood: data.neighborhood, city });
     return Response.json({ ok: true, id: est.id }, { status: 201, headers: CORS });
   }
 
@@ -113,7 +118,7 @@ export async function POST(req: Request): Promise<Response> {
       name: data.name,
       owner: data.owner,
       type: data.type,
-      city: data.city || "—",
+      city,
       neighborhood: data.neighborhood || null,
       posto: data.posto || null,
       radiusM: data.radiusM ? Number(data.radiusM) : null,
@@ -147,6 +152,6 @@ export async function POST(req: Request): Promise<Response> {
     // Senha redefinida → desconecta os assistentes de IA do bar.
     if (data.password && data.password.length >= 6) await revokeAllMcpConnections(data.id);
   }
-  await geocodeEstablishment(data.id, { neighborhood: data.neighborhood, city: data.city });
+  await geocodeEstablishment(data.id, { neighborhood: data.neighborhood, city });
   return Response.json({ ok: true, id: data.id }, { headers: CORS });
 }

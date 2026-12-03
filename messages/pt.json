@@ -1206,6 +1206,9 @@
       "colTotal": "Total"
     },
     "editor": {
+      "cityNeedsState": "Existe mais de uma cidade com esse nome. Escolha a UF.",
+      "cityUnknown": "Cidade não encontrada nesse estado. Confira o nome e a UF.",
+      "state": "UF",
       "titleNew": "Novo estabelecimento",
       "titleEdit": "Editar estabelecimento",
       "waiterModule": "Módulo do Garçom",
@@ -1224,8 +1227,8 @@
       "logoNotConfigured": "Upload não configurado. Verifique as chaves do Cloudinary no .env.",
       "logoUploadFailed": "Falha ao enviar a logo. Tente novamente.",
       "tipo": "Tipo de Estabelecimento",
-      "city": "Cidade / UF",
-      "cityPh": "Ex: Maringá/PR",
+      "city": "Cidade",
+      "cityPh": "Ex.: Itajaí",
       "neighborhood": "Bairro",
       "neighborhoodPh": "Ex: Zona 7",
       "posto": "Posto da praia",

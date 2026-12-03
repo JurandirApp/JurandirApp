@@ -1206,6 +1206,9 @@
       "colTotal": "Total"
     },
     "editor": {
+      "cityNeedsState": "More than one city has this name. Pick the state.",
+      "cityUnknown": "City not found in that state. Check the name and state.",
+      "state": "State",
       "titleNew": "New establishment",
       "titleEdit": "Edit establishment",
       "waiterModule": "Waiter module",
@@ -1224,8 +1227,8 @@
       "logoNotConfigured": "Upload isn't configured. Check your Cloudinary keys in .env.",
       "logoUploadFailed": "Failed to upload the logo. Please try again.",
       "tipo": "Establishment type",
-      "city": "City / State",
-      "cityPh": "e.g. Miami/FL",
+      "city": "City",
+      "cityPh": "e.g. Itajaí",
       "neighborhood": "Neighborhood",
       "neighborhoodPh": "e.g. Downtown",
       "posto": "Beach post",

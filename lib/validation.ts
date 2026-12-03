@@ -154,6 +154,7 @@ export const establishmentUpsertSchema = z.object({
   owner: z.string().min(1),
   type: z.string().min(1),
   city: z.string().optional(),
+  state: z.string().max(40).optional(), // UF (opcional; a cidade também aceita "Cidade/UF")
   neighborhood: z.string().optional(),
   posto: z.string().optional(),
   radiusM: z.string().optional(),

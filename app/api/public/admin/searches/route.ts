@@ -1,5 +1,6 @@
 import { authAdmin } from "@/lib/auth/bearer";
 import { listSearchEvents } from "@/lib/db/admin";
+import { canonicalCityOrRaw } from "@/lib/geo/br-city";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,7 @@ export async function GET(req: Request): Promise<Response> {
     if (k) m.set(k, (m.get(k) ?? 0) + 1);
   };
   for (const e of events) {
-    bump(city, e.city);
+    bump(city, canonicalCityOrRaw(e.city)); // buscas antigas: "Londrina / Pr" conta como "Londrina/PR"
     bump(bairro, e.neighborhood);
     bump(culinaria, e.cuisine);
     bump(tipo, e.type);

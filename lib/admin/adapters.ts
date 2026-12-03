@@ -1,4 +1,5 @@
 import type { AdminEst, AdminOrder, PayKey, SearchEvent } from "@/lib/data/admin";
+import { canonicalCityOrRaw } from "@/lib/geo/br-city";
 import type { MonthlyStatLite } from "@/lib/admin/scale";
 
 const num = (v: unknown): number => Number(v ?? 0);
@@ -110,7 +111,7 @@ type DbEvent = {
 export function toSearchEventRows(ev: DbEvent): SearchEvent[] {
   const day = new Date(ev.createdAt).getDate() - 1;
   const dims: [string, string | null][] = [
-    ["city", ev.city],
+    ["city", canonicalCityOrRaw(ev.city)],
     ["neighborhood", ev.neighborhood],
     ["cuisine", ev.cuisine],
     ["tipo", ev.type],
