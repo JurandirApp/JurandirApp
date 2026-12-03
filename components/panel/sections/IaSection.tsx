@@ -83,12 +83,24 @@ export function IaSection() {
             {copied ? t("copied") : t("copy")}
           </button>
         </div>
-        <ol className="mb-0 mt-3 flex flex-col gap-1 pl-5 text-[13px] leading-[1.5] text-ink/70">
-          <li>{t("step1")}</li>
-          <li>{t("step2")}</li>
-          <li>{t("step3")}</li>
-          <li>{t("step4")}</li>
-        </ol>
+        {(
+          [
+            { title: t("claudeTitle"), steps: [t("step1"), t("step2"), t("step3")], note: null },
+            { title: t("chatgptTitle"), steps: [t("gpt1"), t("gpt2"), t("gpt3")], note: t("gptNote") },
+            { title: t("geminiTitle"), steps: [t("gem1"), t("gem2"), t("gem3")], note: t("gemNote") },
+          ] as const
+        ).map((a) => (
+          <div key={a.title} className="mt-4">
+            <h3 className="m-0 text-[14px] font-extrabold">{a.title}</h3>
+            <ol className="mb-0 mt-1 flex flex-col gap-1 pl-5 text-[13px] leading-[1.5] text-ink/70">
+              {a.steps.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+            {a.note && <p className="mb-0 mt-1 text-[12px] text-ink/50">{a.note}</p>}
+          </div>
+        ))}
+        <p className="mb-0 mt-4 text-[13px] font-semibold text-ink/70">{t("doneStep")}</p>
         <p className="mb-0 mt-3 text-[12px] text-ink/50">{t("safety")}</p>
       </section>
 
