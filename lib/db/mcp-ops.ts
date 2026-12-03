@@ -31,3 +31,104 @@ export async function deliverEstOrder(establishmentId: string, orderId: string):
   });
   return r.count > 0;
 }
+
+// ---- Impressora ----------------------------------------------------------
+
+export type PrintStats = {
+  counts: { PRINTED: number; FAILED: number; PENDING: number };
+  failures: { at: Date; error: string | null; kind: string; printer: string | null; orderNumber: number | null }[];
+  lastPrintedAt: Date | null;
+  oldestPendingAt: Date | null;
+  printers: { id: string; name: string; connection: string; categories: string[]; isDefault: boolean; fullOrder: boolean; active: boolean }[];
+  autoPrint: boolean;
+  /** Só se existe — o token em si nunca sai daqui. */
+  agentConfigured: boolean;
+};
+
+/** Impressões do período + situação atual. Não expõe token do agente nem IP. */
+export async function printStats(establishmentId: string, range: { from: Date; to: Date }): Promise<PrintStats> {
+  const inRange = { establishmentId, createdAt: { gte: range.from, lt: range.to } };
+  const [groups, fails, lastPrinted, oldestPending, printers, est] = await Promise.all([
+    prisma.printJob.groupBy({ by: ["status"], where: inRange, _count: { _all: true } }),
+    prisma.printJob.findMany({
+      where: { ...inRange, status: "FAILED" },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { createdAt: true, error: true, kind: true, orderId: true, printer: { select: { name: true } } },
+    }),
+    prisma.printJob.findFirst({
+      where: { establishmentId, status: "PRINTED" },
+      orderBy: { printedAt: "desc" },
+      select: { printedAt: true },
+    }),
+    prisma.printJob.findFirst({
+      where: { establishmentId, status: "PENDING" },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    }),
+    prisma.printer.findMany({ where: { establishmentId }, orderBy: { createdAt: "asc" } }),
+    prisma.establishment.findUnique({ where: { id: establishmentId }, select: { printEnabled: true, printAgentToken: true } }),
+  ]);
+  const counts = { PRINTED: 0, FAILED: 0, PENDING: 0 };
+  for (const g of groups) counts[g.status] = g._count._all;
+  const orderIds = fails.map((f) => f.orderId).filter((x): x is string => Boolean(x));
+  const orders = orderIds.length
+    ? await prisma.order.findMany({ where: { id: { in: orderIds }, establishmentId }, select: { id: true, number: true } })
+    : [];
+  const numById = new Map(orders.map((o) => [o.id, o.number]));
+  return {
+    counts,
+    failures: fails.map((f) => ({
+      at: f.createdAt,
+      error: f.error,
+      kind: f.kind,
+      printer: f.printer?.name ?? null,
+      orderNumber: f.orderId ? (numById.get(f.orderId) ?? null) : null,
+    })),
+    lastPrintedAt: lastPrinted?.printedAt ?? null,
+    oldestPendingAt: oldestPending?.createdAt ?? null,
+    printers: printers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      connection: p.connection,
+      categories: p.categories,
+      isDefault: p.isDefault,
+      fullOrder: p.fullOrder,
+      active: p.active,
+    })),
+    autoPrint: Boolean(est?.printEnabled),
+    agentConfigured: Boolean(est?.printAgentToken),
+  };
+}
+
+export function findEstPrinter(establishmentId: string, id: string) {
+  return prisma.printer.findFirst({ where: { id, establishmentId } });
+}
+
+export type PrinterPatch = { categories?: string[]; fullOrder?: boolean; isDefault?: boolean; active?: boolean };
+
+/** Roteamento da impressora (o que ela imprime). Mesmas regras do painel:
+ *  balcão (pedido completo) não tem categoria nem é padrão; só uma padrão. */
+export async function configurePrinter(establishmentId: string, id: string, patch: PrinterPatch): Promise<boolean> {
+  const existing = await prisma.printer.findFirst({ where: { id, establishmentId } });
+  if (!existing) return false;
+  const data: PrinterPatch = {};
+  if (patch.fullOrder !== undefined) data.fullOrder = patch.fullOrder;
+  if (patch.categories !== undefined) data.categories = [...new Set(patch.categories)];
+  if (patch.isDefault !== undefined) data.isDefault = patch.isDefault;
+  if (patch.active !== undefined) data.active = patch.active;
+  const fullOrder = data.fullOrder ?? existing.fullOrder;
+  if (fullOrder) {
+    if (data.categories !== undefined || data.fullOrder) data.categories = [];
+    if (data.isDefault !== undefined || data.fullOrder) data.isDefault = false;
+  }
+  await prisma.printer.update({ where: { id }, data });
+  if (data.isDefault) {
+    await prisma.printer.updateMany({ where: { establishmentId, id: { not: id } }, data: { isDefault: false } });
+  }
+  return true;
+}
+
+export async function setAutoPrint(establishmentId: string, on: boolean): Promise<void> {
+  await prisma.establishment.update({ where: { id: establishmentId }, data: { printEnabled: on } });
+}
