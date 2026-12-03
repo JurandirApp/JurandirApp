@@ -99,3 +99,26 @@ CREATE TABLE IF NOT EXISTS "McpLoginAttempt" (
     CONSTRAINT "McpLoginAttempt_pkey" PRIMARY KEY ("id")
 );
 CREATE INDEX IF NOT EXISTS "McpLoginAttempt_key_createdAt_idx" ON "McpLoginAttempt"("key", "createdAt");
+
+-- Fase 4: convite de garçom (link onde o garçom define login/senha).
+CREATE TABLE IF NOT EXISTS "WaiterInvite" (
+    "id" TEXT NOT NULL,
+    "tokenHash" TEXT NOT NULL,
+    "establishmentId" TEXT NOT NULL,
+    "connectionId" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "expiresAt" TIMESTAMP(3) NOT NULL,
+    "usedAt" TIMESTAMP(3),
+    "userId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "WaiterInvite_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "WaiterInvite_tokenHash_key" ON "WaiterInvite"("tokenHash");
+CREATE INDEX IF NOT EXISTS "WaiterInvite_establishmentId_idx" ON "WaiterInvite"("establishmentId");
+DO $$ BEGIN
+  ALTER TABLE "WaiterInvite" ADD CONSTRAINT "WaiterInvite_establishmentId_fkey" FOREIGN KEY ("establishmentId") REFERENCES "Establishment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE "WaiterInvite" ADD CONSTRAINT "WaiterInvite_connectionId_fkey" FOREIGN KEY ("connectionId") REFERENCES "McpConnection"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;

@@ -124,23 +124,23 @@ model Establishment {
   // turno noturno (18h–6h) fica todo no mesmo "dia". 0 = dia do calendário.
   dayStartHour           Int                 @default(0)
   // O dono já confirmou o horário de funcionamento? (senão, mostra o aviso)
-  dayStartSet    Boolean             @default(false)
-  cuisine        String?
-  rating         Decimal?            @db.Decimal(2, 1)
-  rankingOrders  Int                 @default(0)
-  weeklyHours    Json?
+  dayStartSet            Boolean             @default(false)
+  cuisine                String?
+  rating                 Decimal?            @db.Decimal(2, 1)
+  rankingOrders          Int                 @default(0)
+  weeklyHours            Json?
   // Horário da COZINHA (mesmo shape do weeklyHours) + categorias do cardápio que
   // são "da cozinha". Fora do horário, esses itens ficam indisponíveis (bebidas
   // seguem). Vazio = cozinha sempre aberta (nunca bloqueia).
-  kitchenHours      Json?
-  kitchenCategories String[]        @default([])
+  kitchenHours           Json?
+  kitchenCategories      String[]            @default([])
   // Personalização do display de mesa (QR): textos/opções — ver lib/domain/qr-tent.ts.
-  qrTent            Json?
-  status         EstablishmentStatus @default(ACTIVE)
-  isLive         Boolean             @default(false)
-  tagline        String?
-  description    String?
-  address        String?
+  qrTent                 Json?
+  status                 EstablishmentStatus @default(ACTIVE)
+  isLive                 Boolean             @default(false)
+  tagline                String?
+  description            String?
+  address                String?
   // Coordenadas geocodificadas do endereço (Google Geocoding) — usadas pra
   // ordenar "perto de você" por distância no app. Null = ainda não geocodificado.
   lat                    Float?
@@ -157,20 +157,20 @@ model Establishment {
   paymentOnboarded       Boolean             @default(false)
   // Gateway escolhido POR MÉTODO (Pix/Crédito/Débito). Default = Mercado Pago,
   // que é o comportamento efetivo atual.
-  gatewayPix       PaymentProvider @default(MERCADO_PAGO)
-  gatewayCredit    PaymentProvider @default(MERCADO_PAGO)
-  gatewayDebit     PaymentProvider @default(MERCADO_PAGO)
+  gatewayPix             PaymentProvider     @default(MERCADO_PAGO)
+  gatewayCredit          PaymentProvider     @default(MERCADO_PAGO)
+  gatewayDebit           PaymentProvider     @default(MERCADO_PAGO)
   // Carteiras nativas com gateway PRÓPRIO (antes seguiam o crédito). Default
   // Pagar.me = único que implementa carteira hoje.
-  gatewayApplePay  PaymentProvider @default(PAGARME)
-  gatewayGooglePay PaymentProvider @default(PAGARME)
-  ownerCpfCnpj     String?
-  asaasAccountId   String?
-  asaasWalletId    String?
-  mpUserId         String?
-  mpAccessToken    String?
-  mpRefreshToken   String?
-  mpPublicKey      String?
+  gatewayApplePay        PaymentProvider     @default(PAGARME)
+  gatewayGooglePay       PaymentProvider     @default(PAGARME)
+  ownerCpfCnpj           String?
+  asaasAccountId         String?
+  asaasWalletId          String?
+  mpUserId               String?
+  mpAccessToken          String?
+  mpRefreshToken         String?
+  mpPublicKey            String?
   // Pagar.me (modelo marketplace): a plataforma tem a conta; cada bar é um
   // recebedor. Split manda total−comissão pro recebedor do bar.
   pagarmeRecipientId     String?
@@ -221,18 +221,19 @@ model Establishment {
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
-  users        User[]
-  menuItems    MenuItem[]
-  qrSpots      QrSpot[]
-  orders       Order[]
-  searchEvents SearchEvent[]
-  monthlyStats MonthlyStat[]
-  printJobs    PrintJob[]
-  printers     Printer[]
-  helpRequests HelpRequest[]
+  users           User[]
+  menuItems       MenuItem[]
+  qrSpots         QrSpot[]
+  orders          Order[]
+  searchEvents    SearchEvent[]
+  monthlyStats    MonthlyStat[]
+  printJobs       PrintJob[]
+  printers        Printer[]
+  helpRequests    HelpRequest[]
   fiscalDocuments FiscalDocument[]
   mcpConnections  McpConnection[]
   mcpAuthCodes    McpAuthCode[]
+  waiterInvites   WaiterInvite[]
 }
 
 model User {
@@ -322,19 +323,19 @@ model QrSpot {
 }
 
 model Order {
-  id              String        @id @default(cuid())
-  establishmentId String
-  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
-  code            String        @unique
-  number          Int           @unique @default(autoincrement())
-  status          OrderStatus   @default(AWAITING_PAYMENT)
-  locationLabel   String
-  posto           String?
-  customerName    String?
-  customerPhone   String?
-  clientId        String?
+  id                  String        @id @default(cuid())
+  establishmentId     String
+  establishment       Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  code                String        @unique
+  number              Int           @unique @default(autoincrement())
+  status              OrderStatus   @default(AWAITING_PAYMENT)
+  locationLabel       String
+  posto               String?
+  customerName        String?
+  customerPhone       String?
+  clientId            String?
   // Assinatura de notificação do navegador (site) pro aviso "cozinha finalizando".
-  webPush         Json?
+  webPush             Json?
   // Conta dividida flexível: modo (EQUAL | AMOUNTS | ITEMS), hash do token de
   // quem abriu (edita valores) e prazos (Etapa 4: avisar / estornar).
   splitMode           String?
@@ -343,14 +344,14 @@ model Order {
   splitGraceUntil     DateTime?
   // Relatório para nota fiscal (fase sem custo): quando o bar marcou que já
   // emitiu a nota deste pedido no sistema dele. null = pendente.
-  invoiceIssuedAt DateTime?
-  note            String?
-  subtotal        Decimal       @db.Decimal(10, 2)
-  platformFee     Decimal       @db.Decimal(10, 2)
-  serviceFee      Decimal       @db.Decimal(10, 2)
-  total           Decimal       @db.Decimal(10, 2)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  invoiceIssuedAt     DateTime?
+  note                String?
+  subtotal            Decimal       @db.Decimal(10, 2)
+  platformFee         Decimal       @db.Decimal(10, 2)
+  serviceFee          Decimal       @db.Decimal(10, 2)
+  total               Decimal       @db.Decimal(10, 2)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
   items          OrderItem[]
   payment        Payment?
@@ -514,15 +515,15 @@ model SplitShare {
   pixQrImage      String?
   // Conta dividida flexível (2026-12): valor livre/por item, link público por
   // parte, qualquer método. Ver docs/superpowers/specs/2026-12-01-conta-dividida-flexivel-design.md
-  label        String? // apelido ("João", "Pessoa 2")
-  code         String? @unique // código público do link /pagar/<code>
-  items        Json? // modo por item: [{ itemIndex, units }]
-  platformFee  Decimal? @db.Decimal(10, 2) // fatia da taxa do Jurandir desta parte
-  payingUntil  DateTime? // trava "em pagamento" (anti cobrança dupla); expira
-  cardMask     String?
-  refundedAt   DateTime?
-  refundStatus String?
-  attempt      Int       @default(0) // nº de cobranças já criadas na parte (referência -R<n>)
+  label           String? // apelido ("João", "Pessoa 2")
+  code            String?          @unique // código público do link /pagar/<code>
+  items           Json? // modo por item: [{ itemIndex, units }]
+  platformFee     Decimal?         @db.Decimal(10, 2) // fatia da taxa do Jurandir desta parte
+  payingUntil     DateTime? // trava "em pagamento" (anti cobrança dupla); expira
+  cardMask        String?
+  refundedAt      DateTime?
+  refundStatus    String?
+  attempt         Int              @default(0) // nº de cobranças já criadas na parte (referência -R<n>)
 
   @@unique([orderId, personIndex])
 }
@@ -574,17 +575,17 @@ model MonthlyStat {
 // (tokens do PagBank) ficam no .env/Vercel; aqui só mora a ESCOLHA de qual
 // ambiente usar, que o admin troca pelo painel sem precisar de deploy.
 model AppSetting {
-  id          String     @id @default("singleton")
+  id                  String     @id @default("singleton")
   // PagBank ainda não está no ar → começa em TEST. Pagar.me está em produção
   // cobrando de verdade → começa em PRODUCTION. Trocados independentes pelo admin.
-  pagbankMode PaymentEnv @default(TEST)
-  pagarmeMode PaymentEnv @default(PRODUCTION)
+  pagbankMode         PaymentEnv @default(TEST)
+  pagarmeMode         PaymentEnv @default(PRODUCTION)
   // Chave geral do débito PagBank (3DS): off até o app com 3DS estar nas lojas.
-  pagbankDebitEnabled Boolean @default(false)
+  pagbankDebitEnabled Boolean    @default(false)
   // Tuna: ambiente em vigor e chave geral dos cartões (Pix liga sem ela).
-  tunaMode PaymentEnv @default(TEST)
-  tunaCardsEnabled Boolean @default(false)
-  updatedAt   DateTime   @updatedAt
+  tunaMode            PaymentEnv @default(TEST)
+  tunaCardsEnabled    Boolean    @default(false)
+  updatedAt           DateTime   @updatedAt
 }
 
 /// Diagnóstico do app (sem dados pessoais): erros de conexão reportados pelo
@@ -644,7 +645,26 @@ model McpConnection {
   lastUsedAt       DateTime?
   revokedAt        DateTime?
 
-  auditLogs McpAuditLog[]
+  auditLogs     McpAuditLog[]
+  waiterInvites WaiterInvite[]
+
+  @@index([establishmentId])
+}
+
+/// Convite de garçom criado pelo assistente (MCP): o garçom define login/senha
+/// pelo link. Só o hash do token; 24 h; uso único; preso à conexão.
+model WaiterInvite {
+  id              String        @id @default(cuid())
+  tokenHash       String        @unique
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  connectionId    String
+  connection      McpConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  name            String
+  expiresAt       DateTime
+  usedAt          DateTime?
+  userId          String?
+  createdAt       DateTime      @default(now())
 
   @@index([establishmentId])
 }
