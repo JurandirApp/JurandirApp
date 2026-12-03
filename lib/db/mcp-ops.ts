@@ -132,3 +132,17 @@ export async function configurePrinter(establishmentId: string, id: string, patc
 export async function setAutoPrint(establishmentId: string, on: boolean): Promise<void> {
   await prisma.establishment.update({ where: { id: establishmentId }, data: { printEnabled: on } });
 }
+
+// ---- Display de mesa (QR) ---------------------------------------------------
+
+export async function getEstQrTent(establishmentId: string): Promise<unknown> {
+  const e = await prisma.establishment.findUnique({ where: { id: establishmentId }, select: { qrTent: true } });
+  return e?.qrTent ?? null;
+}
+
+export async function setEstQrTent(establishmentId: string, cfg: object): Promise<void> {
+  await prisma.establishment.update({
+    where: { id: establishmentId },
+    data: { qrTent: cfg as Prisma.InputJsonValue },
+  });
+}
