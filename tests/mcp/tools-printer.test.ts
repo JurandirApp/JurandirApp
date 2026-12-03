@@ -5,11 +5,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 const db = vi.hoisted(() => ({
   printStats: vi.fn(), findEstPrinter: vi.fn(), configurePrinter: vi.fn(), setAutoPrint: vi.fn(),
-  findEstOrder: vi.fn(), enqueueOrderReprint: vi.fn(), enqueueTestJob: vi.fn(), estFind: vi.fn(),
+  findEstOrder: vi.fn(), countActivePrinters: vi.fn(), enqueueOrderReprint: vi.fn(), enqueueTestJob: vi.fn(), estFind: vi.fn(),
 }));
 vi.mock("@/lib/db/mcp-ops", () => ({
   printStats: db.printStats, findEstPrinter: db.findEstPrinter, configurePrinter: db.configurePrinter,
-  setAutoPrint: db.setAutoPrint, findEstOrder: db.findEstOrder,
+  setAutoPrint: db.setAutoPrint, findEstOrder: db.findEstOrder, countActivePrinters: db.countActivePrinters,
 }));
 vi.mock("@/lib/db/print", () => ({ enqueueOrderReprint: db.enqueueOrderReprint, enqueueTestJob: db.enqueueTestJob }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { establishment: { findUnique: db.estFind } } }));
@@ -48,6 +48,7 @@ beforeEach(() => {
   db.findEstPrinter.mockResolvedValue({ id: "p1", name: "Cozinha" });
   db.enqueueOrderReprint.mockResolvedValue(true);
   db.configurePrinter.mockResolvedValue(true);
+  db.countActivePrinters.mockResolvedValue(1);
 });
 
 describe("impressora_status", () => {
@@ -70,6 +71,20 @@ describe("impressora_reimprimir", () => {
     expect(db.enqueueOrderReprint).toHaveBeenCalledWith("o1", "e1");
     expect(ctx.audit).toHaveBeenCalled();
   });
+  it("pedido aguardando pagamento → não reimprime (cozinha faria comida não paga)", async () => {
+    db.findEstOrder.mockResolvedValue({ id: "o1", number: 77, status: "AWAITING_PAYMENT" });
+    const r = await call("impressora_reimprimir", { pedido: "77" });
+    expect(r.isError).toBe(true);
+    expect(txt(r)).toMatch(/pagamento/i);
+    expect(db.enqueueOrderReprint).not.toHaveBeenCalled();
+  });
+  it("sem impressora ativa → diz isso em vez de 'enviada'", async () => {
+    db.countActivePrinters.mockResolvedValue(0);
+    const r = await call("impressora_reimprimir", { pedido: "77" });
+    expect(r.isError).toBe(true);
+    expect(txt(r)).toMatch(/nenhuma impressora ativa/i);
+    expect(db.enqueueOrderReprint).not.toHaveBeenCalled();
+  });
   it("pedido de outro bar → não encontrado", async () => {
     db.findEstOrder.mockResolvedValue(null);
     const r = await call("impressora_reimprimir", { pedido: "1" });
@@ -83,6 +98,13 @@ describe("impressora_teste", () => {
     db.findEstPrinter.mockResolvedValue(null);
     const r = await call("impressora_teste", { impressoraId: "px" });
     expect(r.isError).toBe(true);
+    expect(db.enqueueTestJob).not.toHaveBeenCalled();
+  });
+  it("sem impressora ativa → erro, sem job órfão", async () => {
+    db.countActivePrinters.mockResolvedValue(0);
+    const r = await call("impressora_teste", {});
+    expect(r.isError).toBe(true);
+    expect(txt(r)).toMatch(/nenhuma impressora ativa/i);
     expect(db.enqueueTestJob).not.toHaveBeenCalled();
   });
   it("sem id → padrão do bar", async () => {

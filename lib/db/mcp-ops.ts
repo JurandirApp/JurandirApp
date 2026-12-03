@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import { methodToKey } from "@/lib/panel/adapters";
 
 /** Mesmo include do painel (listPanelOrders) — o adaptador toPanelOrder usa isso. */
 export const MCP_ORDER_INCLUDE = {
@@ -80,7 +81,7 @@ export async function printStats(establishmentId: string, range: { from: Date; t
     counts,
     failures: fails.map((f) => ({
       at: f.createdAt,
-      error: f.error,
+      error: sanitizePrintError(f.error),
       kind: f.kind,
       printer: f.printer?.name ?? null,
       orderNumber: f.orderId ? (numById.get(f.orderId) ?? null) : null,
@@ -99,6 +100,46 @@ export async function printStats(establishmentId: string, range: { from: Date; t
     autoPrint: Boolean(est?.printEnabled),
     agentConfigured: Boolean(est?.printAgentToken),
   };
+}
+
+/** Erro do agente sem IP/host:porta (rede interna do bar) e curto. */
+export function sanitizePrintError(e: string | null): string | null {
+  if (!e) return e;
+  const clean = e
+    .replace(/\[[0-9a-f:]+\](:\d+)?/gi, "[endereço]")
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, "[endereço]")
+    .replace(/\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}\b/gi, "[endereço]")
+    .replace(/\b[\w-]+(?:\.[\w-]+)+:\d+\b/g, "[endereço]")
+    .replace(/:\d{2,5}\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clean.length > 160 ? `${clean.slice(0, 157)}...` : clean;
+}
+
+export function countActivePrinters(establishmentId: string): Promise<number> {
+  return prisma.printer.count({ where: { establishmentId, active: true } });
+}
+
+/** Linhas mínimas pro resumo de vendas (sem pagamento/eventos completos). */
+export async function listSalesOrders(establishmentId: string, range: { from: Date; to: Date }) {
+  const rows = await prisma.order.findMany({
+    where: { establishmentId, createdAt: { gte: range.from, lt: range.to } },
+    select: {
+      status: true,
+      items: { select: { qty: true, name: true, unitPrice: true } },
+      payment: { select: { method: true } },
+      splitShares: { select: { method: true } },
+    },
+  });
+  const ST = { AWAITING_PAYMENT: "aguardando", IN_PRODUCTION: "producao", DELIVERED: "entregue" } as const;
+  return rows.map((o) => {
+    const m = o.payment?.method ?? o.splitShares.find((s) => s.method)?.method ?? "PIX";
+    return {
+      st: ST[o.status],
+      pay: methodToKey(String(m)),
+      items: o.items.map((i) => [i.qty, i.name, Number(i.unitPrice)] as [number, string, number]),
+    };
+  });
 }
 
 export function findEstPrinter(establishmentId: string, id: string) {

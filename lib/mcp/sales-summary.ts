@@ -13,7 +13,7 @@ export type SalesSummary = {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Mesma regra do painel (KpisSection): venda = pedido pago; valor = Σ itens. */
-export function summarizeSales(orders: Order[], topN = 10): SalesSummary {
+export function summarizeSales(orders: Pick<Order, "st" | "pay" | "items">[], topN = 10): SalesSummary {
   const paid = orders.filter((o) => o.st !== "aguardando");
   const byPay: Record<PayMethod, number> = { pix: 0, credito: 0, debito: 0, usdc: 0 };
   const items = new Map<string, { qty: number; revenue: number }>();

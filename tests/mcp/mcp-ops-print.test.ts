@@ -41,6 +41,16 @@ describe("printStats", () => {
     expect(s.failures[0]).toMatchObject({ error: "sem papel", printer: "Cozinha", orderNumber: 77 });
     expect(m.printerFindMany.mock.calls[0][0].where).toEqual({ establishmentId: "e1" });
   });
+  it("erro da impressora sem IP/porta e curto", async () => {
+    m.jobFindMany.mockResolvedValue([
+      { createdAt: new Date(), error: "No connection could be made because the target machine actively refused it 192.168.0.50:9100 " + "x".repeat(400), kind: "ORDER", orderId: null, printer: null },
+      { createdAt: new Date(), error: "falhou em [fe80::1]:9100 e impressora.local:9100", kind: "TEST", orderId: null, printer: null },
+    ]);
+    const s = await printStats("e1", RANGE);
+    expect(s.failures[0].error).not.toContain("192.168");
+    expect(s.failures[0].error!.length).toBeLessThanOrEqual(160);
+    expect(s.failures[1].error).not.toMatch(/fe80|impressora\.local|9100/);
+  });
   it("nunca devolve o token do agente nem o IP", async () => {
     const s = await printStats("e1", RANGE);
     expect(s.agentConfigured).toBe(true);

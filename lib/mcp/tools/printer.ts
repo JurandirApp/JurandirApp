@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { configurePrinter, findEstOrder, findEstPrinter, printStats, setAutoPrint, type PrinterPatch } from "@/lib/db/mcp-ops";
+import { configurePrinter, countActivePrinters, findEstOrder, findEstPrinter, printStats, setAutoPrint, type PrinterPatch } from "@/lib/db/mcp-ops";
 import { enqueueOrderReprint, enqueueTestJob } from "@/lib/db/print";
 import { brDateTime } from "@/lib/domain/invoice-report";
 import { CATS } from "@/lib/data/panel";
@@ -16,6 +16,12 @@ const when = (d: Date) => {
   const { date, time } = brDateTime(d);
   return `${date} ${time}`;
 };
+
+async function assertHasPrinter(est: string): Promise<void> {
+  if ((await countActivePrinters(est)) === 0) {
+    throw new McpUserError("Nenhuma impressora ativa — cadastre ou ative uma no painel (aba Impressora). Nada foi enviado.");
+  }
+}
 
 export function registerPrinterTools(server: McpServer, ctx: McpCtx): void {
   const est = ctx.establishmentId;
@@ -77,6 +83,10 @@ export function registerPrinterTools(server: McpServer, ctx: McpCtx): void {
       guard(async () => {
         const o = await findEstOrder(est, pedido);
         if (!o) throw new McpUserError(`Pedido "${pedido}" não encontrado neste estabelecimento.`);
+        if (o.status === "AWAITING_PAYMENT") {
+          throw new McpUserError(`O pedido #${o.number} ainda está aguardando pagamento; a comanda só sai depois de pago.`);
+        }
+        await assertHasPrinter(est);
         await ctx.assertWriteBudget();
         if (!(await enqueueOrderReprint(o.id, est))) throw new McpUserError("Não deu para reimprimir esse pedido.");
         await ctx.audit("impressora_reimprimir", `Reimpressão do pedido #${o.number}`);
@@ -99,6 +109,7 @@ export function registerPrinterTools(server: McpServer, ctx: McpCtx): void {
           if (!pr) throw new McpUserError("Impressora não encontrada neste estabelecimento.");
           name = pr.name;
         }
+        await assertHasPrinter(est);
         await ctx.assertWriteBudget();
         await enqueueTestJob(est, impressoraId);
         await ctx.audit("impressora_teste", `Impressão de teste (${name})`);

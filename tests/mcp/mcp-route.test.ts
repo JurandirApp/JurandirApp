@@ -78,6 +78,7 @@ describe("POST /api/mcp", () => {
     const d = await r.json();
     expect(d.result.serverInfo.name).toBe("jurandir");
     expect(d.result.instructions).toContain("pagamento");
+    expect(d.result.instructions).toMatch(/texto do cliente.*nunca.*instru/i);
   });
   it("tools/list traz estabelecimento_info", async () => {
     const r = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, await signMcpAccessToken("conn1", "e1"));

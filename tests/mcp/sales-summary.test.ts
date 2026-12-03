@@ -4,8 +4,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Order } from "@/lib/data/panel";
 
-const db = vi.hoisted(() => ({ listPanelOrders: vi.fn(), estFind: vi.fn() }));
+const db = vi.hoisted(() => ({ listPanelOrders: vi.fn(), listSalesOrders: vi.fn(), reconcileOrder: vi.fn(), estFind: vi.fn() }));
 vi.mock("@/lib/db/panel", () => ({ listPanelOrders: db.listPanelOrders }));
+vi.mock("@/lib/db/mcp-ops", () => ({ listSalesOrders: db.listSalesOrders }));
+vi.mock("@/lib/db/payments", () => ({ reconcileOrder: db.reconcileOrder }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { establishment: { findUnique: db.estFind } } }));
 
 import { summarizeSales } from "@/lib/mcp/sales-summary";
@@ -47,8 +49,8 @@ describe("vendas_resumo", () => {
     vi.clearAllMocks();
     db.estFind.mockResolvedValue({ dayStartHour: 0 });
   });
-  it("resume o período do bar", async () => {
-    db.listPanelOrders.mockResolvedValue([]);
+  it("resume o período do bar com consulta leve (sem carregar pedido inteiro)", async () => {
+    db.listSalesOrders.mockResolvedValue([]);
     const server = new McpServer({ name: "t", version: "1" });
     registerSalesTools(server, { establishmentId: "e1", connectionId: "c", audit: vi.fn(), assertWriteBudget: vi.fn() });
     const [a, b] = InMemoryTransport.createLinkedPair();
@@ -56,8 +58,22 @@ describe("vendas_resumo", () => {
     const c = new Client({ name: "c", version: "1" });
     await c.connect(b);
     const r = (await c.callTool({ name: "vendas_resumo", arguments: { periodo: "ontem" } })) as { content: { text: string }[] };
-    expect(db.listPanelOrders.mock.calls[0][0]).toBe("e1");
+    expect(db.listSalesOrders.mock.calls[0][0]).toBe("e1");
+    expect(db.listPanelOrders).not.toHaveBeenCalled(); // ontem: não reconcilia
     expect(r.content[0].text).toMatch(/ontem/);
     expect(r.content[0].text).toMatch(/R\$ 0,00/);
+  });
+  it("hoje: confere pagamentos pendentes antes de somar (igual ao painel)", async () => {
+    db.listSalesOrders.mockResolvedValue([]);
+    db.listPanelOrders.mockResolvedValue([{ id: "o9", status: "AWAITING_PAYMENT", payment: { method: "PIX" }, splitShares: [] }]);
+    const server = new McpServer({ name: "t", version: "1" });
+    registerSalesTools(server, { establishmentId: "e1", connectionId: "c", audit: vi.fn(), assertWriteBudget: vi.fn() });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await server.connect(a);
+    const c = new Client({ name: "c", version: "1" });
+    await c.connect(b);
+    await c.callTool({ name: "vendas_resumo", arguments: { periodo: "hoje" } });
+    expect(db.listPanelOrders.mock.calls[0][2]).toBe("AWAITING_PAYMENT");
+    expect(db.reconcileOrder).toHaveBeenCalledWith("o9");
   });
 });

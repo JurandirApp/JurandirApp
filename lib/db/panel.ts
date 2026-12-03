@@ -30,6 +30,7 @@ export function listPanelOrders(
   establishmentId: string,
   range?: { from: Date; to: Date },
   status?: OrderStatus,
+  take?: number,
 ) {
   return prisma.order.findMany({
     where: {
@@ -38,6 +39,7 @@ export function listPanelOrders(
       ...(status ? { status } : {}),
     },
     orderBy: { createdAt: "desc" },
+    ...(take ? { take } : {}),
     include: {
       items: true,
       payment: true,
