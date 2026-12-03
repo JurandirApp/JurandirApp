@@ -4,7 +4,7 @@ import { Link, redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
 import { verifyReportToken } from "@/lib/auth/report-link";
 import { verifyPrintToken } from "@/lib/auth/print-link";
-import { getEstablishment } from "@/lib/db/panel";
+import { getEstablishment } from "@/lib/db/panel";
 import { loadInvoiceReport } from "@/lib/db/invoice-report";
 import { brDateTime, methodText, type MethodKey } from "@/lib/domain/invoice-report";
 import { money } from "@/lib/panel/helpers";
@@ -55,6 +55,8 @@ export default async function RelatorioNfPage({
     de = sp.de ?? "";
     ate = sp.ate ?? "";
   }
+  // Aberto por link (app ou IA): sem "voltar ao painel" — não há sessão.
+  const viaLink = Boolean(sp.t);
   const est = await getEstablishment(estId);
   if (!est) {
     redirect({ href: "/login", locale });
@@ -74,7 +76,7 @@ export default async function RelatorioNfPage({
     <div className="min-h-screen bg-white px-6 py-6 text-[13px] text-ink print:p-0">
       <style>{`@media print { @page { size: A4; margin: 12mm; } }`}</style>
       <div className="mx-auto mb-5 flex max-w-[900px] flex-wrap items-center justify-between gap-3 print:hidden">
-        {fromLink ? (
+        {viaLink ? (
           <span />
         ) : (
           <Link href="/painel" className="inline-flex items-center gap-1 text-sm font-semibold text-ink/60 no-underline">

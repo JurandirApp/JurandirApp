@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth/session";
 import { verifyReportToken } from "@/lib/auth/report-link";
 import { verifyPrintToken } from "@/lib/auth/print-link";
-import { loadInvoiceReport } from "@/lib/db/invoice-report";
+import { loadInvoiceReport } from "@/lib/db/invoice-report";
 import { invoiceReportCsv } from "@/lib/domain/invoice-report";
 
 /** Planilha do relatório para nota fiscal (CSV que o Excel abre direto).
