@@ -4,10 +4,14 @@ import { McpUserError, type McpCtx } from "./context";
 import { guard, text } from "./result";
 import { mcpBaseUrl } from "./oauth";
 import { registerMenuTools } from "./tools/menu";
+import { registerOrderTools } from "./tools/orders";
+import { registerSalesTools } from "./tools/sales";
+import { registerPrinterTools } from "./tools/printer";
 
 export const MCP_INSTRUCTIONS = [
   "Você está conectado ao painel de UM estabelecimento (bar/restaurante) no Jurandir — o do login usado na conexão.",
-  "Use as ferramentas para cadastrar e editar o cardápio, mandar fotos dos itens (via link) e consultar o bar.",
+  "Use as ferramentas para cadastrar e editar o cardápio, mandar fotos dos itens (via link), acompanhar pedidos, ver vendas e cuidar da impressora.",
+  "Pedidos são identificados pelo número (#123) ou código. Vendas e listas usam o dia operacional do bar; períodos personalizados vão até 31 dias.",
   "Ferramentas que criam em lote, apagam ou reajustam preços funcionam em duas etapas: chame sem `confirmar` para receber a prévia, MOSTRE a prévia ao usuário e só chame de novo com `confirmar: true` depois do ok explícito dele.",
   "Ao ler um cardápio por foto, confira preços e nomes com o usuário antes de confirmar.",
   "Fotos dos itens não passam pelo chat: use `cardapio_link_fotos` e entregue o link ao usuário.",
@@ -45,5 +49,8 @@ export function buildMcpServer(ctx: McpCtx): McpServer {
   );
 
   registerMenuTools(server, ctx);
+  registerOrderTools(server, ctx);
+  registerSalesTools(server, ctx);
+  registerPrinterTools(server, ctx);
   return server;
 }

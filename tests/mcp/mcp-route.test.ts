@@ -84,6 +84,14 @@ describe("POST /api/mcp", () => {
     const d = await r.json();
     expect(d.result.tools.map((t: { name: string }) => t.name)).toContain("estabelecimento_info");
   });
+  it("tools/list traz pedidos, vendas e impressora — e nada de pagamento/senha/conta", async () => {
+    const r = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, await signMcpAccessToken("conn1", "e1"));
+    const names: string[] = (await r.json()).result.tools.map((t: { name: string }) => t.name);
+    for (const n of ["pedidos_em_andamento", "pedidos_listar", "pedido_detalhe", "pedido_marcar_entregue", "pedido_item_pronto", "vendas_resumo", "impressora_status", "impressora_reimprimir", "impressora_teste", "impressora_configurar", "impressao_automatica"]) {
+      expect(names).toContain(n);
+    }
+    expect(names.filter((n) => /senha|password|pagament|payment|gateway|recebe|estorno|refund|excluir_conta|admin|token/i.test(n))).toEqual([]);
+  });
   it("tools/call estabelecimento_info usa o bar do token", async () => {
     const r = await rpc(
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "estabelecimento_info", arguments: {} } },
