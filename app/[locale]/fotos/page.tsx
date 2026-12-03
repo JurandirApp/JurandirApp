@@ -36,7 +36,7 @@ export default async function PhotoLinkPage({
   }
 
   const [est, items] = await Promise.all([
-    prisma.establishment.findUnique({ where: { id: link.establishmentId }, select: { name: true } }),
+    prisma.establishment.findUnique({ where: { id: link.establishmentId }, select: { name: true, logoImg: true, coverImg: true } }),
     prisma.menuItem.findMany({
       where: { establishmentId: link.establishmentId },
       orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
@@ -44,5 +44,12 @@ export default async function PhotoLinkPage({
     }),
   ]);
 
-  return <PhotoUploadList token={token} barName={est?.name ?? ""} items={items} />;
+  return (
+    <PhotoUploadList
+      token={token}
+      barName={est?.name ?? ""}
+      items={items}
+      estImages={{ logo: est?.logoImg ?? null, cover: est?.coverImg ?? null }}
+    />
+  );
 }

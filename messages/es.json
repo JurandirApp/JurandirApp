@@ -1616,6 +1616,9 @@
   },
   "photoLink": {
     "metaTitle": "Fotos del menú · Jurandir",
+    "brandTitle": "Logo y portada del local",
+    "logo": "Logo",
+    "cover": "Portada",
     "expired": "Este enlace expiró o fue desconectado. Pide uno nuevo a tu asistente de IA.",
     "eyebrow": "Fotos del menú",
     "hint": "Toca \"Elegir foto\" en cada producto y toma la imagen de la galería. Se guarda al instante.",

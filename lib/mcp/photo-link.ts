@@ -53,6 +53,19 @@ export function photoLinkUrl(token: string, locale = "pt"): string {
 
 /** Só aceita imagem enviada pela nossa conta Cloudinary, na pasta do próprio bar. */
 export function isOwnMenuPhotoUrl(url: string, establishmentId: string, cloudName: string): boolean {
+  return isOwnFolderUrl(url, `jurandir/menu/${establishmentId}`, cloudName);
+}
+
+export type EstImageKind = "logo" | "cover";
+export const estImageFolder = (establishmentId: string, kind: EstImageKind) =>
+  `jurandir/${kind === "logo" ? "logos" : "covers"}/${establishmentId}`;
+
+/** Logo/capa: mesma regra, pasta jurandir/logos|covers/<bar>. */
+export function isOwnEstImageUrl(url: string, establishmentId: string, cloudName: string, kind: EstImageKind): boolean {
+  return isOwnFolderUrl(url, estImageFolder(establishmentId, kind), cloudName);
+}
+
+function isOwnFolderUrl(url: string, folder: string, cloudName: string): boolean {
   let u: URL;
   try {
     u = new URL(url);
@@ -61,5 +74,5 @@ export function isOwnMenuPhotoUrl(url: string, establishmentId: string, cloudNam
   }
   if (u.protocol !== "https:" || u.hostname !== "res.cloudinary.com") return false;
   if (!u.pathname.startsWith(`/${cloudName}/image/upload/`)) return false;
-  return u.pathname.includes(`/jurandir/menu/${establishmentId}/`);
+  return u.pathname.includes(`/${folder}/`);
 }

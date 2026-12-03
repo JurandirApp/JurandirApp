@@ -38,6 +38,11 @@ export function parseWeekArg(arg: WeekArg): WeekSchedule {
   });
 }
 
+/** Texto gravado em Establishment.hours — idêntico ao do painel (saveProfileAction). */
+export function panelHoursText(week: WeekSchedule): string {
+  return formatWeekly(week, { labels: DIAS_PT, and: "e", allClosed: "Fechado" });
+}
+
 export function weekText(week: WeekSchedule): string {
   return formatWeekly(week, { labels: DIAS_PT, and: "e", allClosed: "Fechado todos os dias" });
 }

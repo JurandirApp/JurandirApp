@@ -1589,6 +1589,9 @@
   },
   "photoLink": {
     "metaTitle": "Menu photos · Jurandir",
+    "brandTitle": "Venue logo and cover",
+    "logo": "Logo",
+    "cover": "Cover",
     "expired": "This link has expired or was disconnected. Ask your AI assistant for a new one.",
     "eyebrow": "Menu photos",
     "hint": "Tap \"Choose photo\" on each item and pick the image from your gallery. It is saved right away.",

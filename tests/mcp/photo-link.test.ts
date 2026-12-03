@@ -5,17 +5,19 @@ const m = vi.hoisted(() => ({
   findFirst: vi.fn(),
   auditCreate: vi.fn(),
   connFind: vi.fn(),
+  estUpdate: vi.fn(),
 }));
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     menuItem: { updateMany: m.updateMany, findFirst: m.findFirst },
     mcpAuditLog: { create: m.auditCreate },
     mcpConnection: { findUnique: m.connFind },
+    establishment: { update: m.estUpdate },
   },
 }));
 
-import { signPhotoLinkToken, verifyPhotoLinkToken, isOwnMenuPhotoUrl, photoLinkUrl } from "@/lib/mcp/photo-link";
-import { savePhotoByLinkAction, signPhotoUploadByLinkAction } from "@/lib/actions/photo-link";
+import { signPhotoLinkToken, verifyPhotoLinkToken, isOwnMenuPhotoUrl, isOwnEstImageUrl, photoLinkUrl } from "@/lib/mcp/photo-link";
+import { savePhotoByLinkAction, signPhotoUploadByLinkAction, saveEstImageByLinkAction } from "@/lib/actions/photo-link";
 import { signSession } from "@/lib/auth/jwt";
 
 beforeAll(() => {
@@ -103,5 +105,41 @@ describe("ações do link", () => {
     const t = await signPhotoLinkToken("e1", "conn1");
     expect(await savePhotoByLinkAction(t, "x", OWN)).toEqual({ ok: false });
     expect(m.auditCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("logo e capa pelo link", () => {
+  const LOGO = "https://res.cloudinary.com/jurcloud/image/upload/v1/jurandir/logos/e1/l.png";
+  const COVER = "https://res.cloudinary.com/jurcloud/image/upload/v1/jurandir/covers/e1/c.jpg";
+  it("isOwnEstImageUrl exige a pasta certa do bar", () => {
+    expect(isOwnEstImageUrl(LOGO, "e1", "jurcloud", "logo")).toBe(true);
+    expect(isOwnEstImageUrl(COVER, "e1", "jurcloud", "cover")).toBe(true);
+    expect(isOwnEstImageUrl(LOGO, "e1", "jurcloud", "cover")).toBe(false);
+    expect(isOwnEstImageUrl(LOGO.replace("/e1/", "/e2/"), "e1", "jurcloud", "logo")).toBe(false);
+    expect(isOwnEstImageUrl(OWN, "e1", "jurcloud", "logo")).toBe(false);
+  });
+  it("assinatura de upload na pasta de logos/capas do bar", async () => {
+    const t = await signPhotoLinkToken("e1", "conn1");
+    const r = await signPhotoUploadByLinkAction(t, "logo");
+    expect("folder" in r && r.folder).toBe("jurandir/logos/e1");
+    const r2 = await signPhotoUploadByLinkAction(t, "cover");
+    expect("folder" in r2 && r2.folder).toBe("jurandir/covers/e1");
+  });
+  it("salva a logo no bar do token e audita", async () => {
+    const t = await signPhotoLinkToken("e1", "conn1");
+    expect(await saveEstImageByLinkAction(t, "logo", LOGO)).toEqual({ ok: true });
+    expect(m.estUpdate).toHaveBeenCalledWith({ where: { id: "e1" }, data: { logoImg: LOGO } });
+    expect(m.auditCreate.mock.calls[0][0].data).toMatchObject({ connectionId: "conn1", tool: "link_fotos" });
+  });
+  it("capa com URL de logo / de outro bar → recusa", async () => {
+    const t = await signPhotoLinkToken("e1", "conn1");
+    expect(await saveEstImageByLinkAction(t, "cover", LOGO)).toEqual({ ok: false });
+    expect(await saveEstImageByLinkAction(t, "cover", COVER.replace("/e1/", "/e2/"))).toEqual({ ok: false });
+    expect(m.estUpdate).not.toHaveBeenCalled();
+  });
+  it("link desconectado → recusa", async () => {
+    m.connFind.mockResolvedValue({ id: "conn1", establishmentId: "e1", revokedAt: new Date() });
+    const t = await signPhotoLinkToken("e1", "conn1");
+    expect(await saveEstImageByLinkAction(t, "logo", LOGO)).toEqual({ ok: false });
   });
 });

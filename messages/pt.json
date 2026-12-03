@@ -1589,6 +1589,9 @@
   },
   "photoLink": {
     "metaTitle": "Fotos do cardápio · Jurandir",
+    "brandTitle": "Logo e capa do bar",
+    "logo": "Logo",
+    "cover": "Capa",
     "expired": "Este link expirou ou foi desconectado. Peça um novo ao seu assistente de IA.",
     "eyebrow": "Fotos do cardápio",
     "hint": "Toque em \"Escolher foto\" em cada item e pegue a imagem da galeria. Ela é salva na hora.",

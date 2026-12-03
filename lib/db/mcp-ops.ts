@@ -187,3 +187,25 @@ export async function setEstQrTent(establishmentId: string, cfg: object): Promis
     data: { qrTent: cfg as Prisma.InputJsonValue },
   });
 }
+
+// ---- Perfil (sem taxa de serviço nem raio) -----------------------------------
+
+export function getEstProfile(establishmentId: string) {
+  return prisma.establishment.findUnique({
+    where: { id: establishmentId },
+    select: {
+      name: true, tagline: true, description: true, address: true, weeklyHours: true,
+      phone: true, email: true, website: true, whatsapp: true, instagram: true, logoImg: true, coverImg: true,
+    },
+  });
+}
+
+export type EstProfilePatch = Partial<{
+  name: string; tagline: string | null; description: string | null; address: string | null;
+  phone: string | null; email: string | null; website: string | null; whatsapp: string | null; instagram: string | null;
+  weeklyHours: Prisma.InputJsonValue; hours: string | null; dayStartHour: number; dayStartSet: boolean;
+}>;
+
+export async function patchEstProfile(establishmentId: string, data: EstProfilePatch): Promise<void> {
+  await prisma.establishment.update({ where: { id: establishmentId }, data });
+}
