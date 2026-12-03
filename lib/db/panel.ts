@@ -1,3 +1,4 @@
+import type { OrderStatus } from "@prisma/client";
 import { prisma } from "./prisma";
 
 export function getEstablishment(id: string) {
@@ -28,11 +29,13 @@ export async function listPanelPrintJobs(establishmentId: string, limit = 10) {
 export function listPanelOrders(
   establishmentId: string,
   range?: { from: Date; to: Date },
+  status?: OrderStatus,
 ) {
   return prisma.order.findMany({
     where: {
       establishmentId,
       ...(range ? { createdAt: { gte: range.from, lt: range.to } } : {}),
+      ...(status ? { status } : {}),
     },
     orderBy: { createdAt: "desc" },
     include: {
