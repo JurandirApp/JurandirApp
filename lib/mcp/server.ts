@@ -7,10 +7,14 @@ import { registerMenuTools } from "./tools/menu";
 import { registerOrderTools } from "./tools/orders";
 import { registerSalesTools } from "./tools/sales";
 import { registerPrinterTools } from "./tools/printer";
+import { registerTableTools } from "./tools/tables";
+import { registerCallTools } from "./tools/calls";
+import { registerKitchenTools } from "./tools/kitchen";
+import { registerProfileTools } from "./tools/profile";
 
 export const MCP_INSTRUCTIONS = [
   "Você está conectado ao painel de UM estabelecimento (bar/restaurante) no Jurandir — o do login usado na conexão.",
-  "Use as ferramentas para cadastrar e editar o cardápio, mandar fotos dos itens (via link), acompanhar pedidos, ver vendas e cuidar da impressora.",
+  "Use as ferramentas para cadastrar e editar o cardápio, mandar fotos dos itens (via link), acompanhar pedidos, ver vendas, cuidar da impressora, mesas/QR, chamados de garçom, horário da cozinha e perfil do bar.",
   "Pedidos são identificados pelo número (#123) ou código. Vendas e listas usam o dia operacional do bar; períodos personalizados vão até 31 dias.",
   "Ferramentas que criam em lote, apagam ou reajustam preços funcionam em duas etapas: chame sem `confirmar` para receber a prévia, MOSTRE a prévia ao usuário e só chame de novo com `confirmar: true` depois do ok explícito dele.",
   "Ao ler um cardápio por foto, confira preços e nomes com o usuário antes de confirmar.",
@@ -53,5 +57,9 @@ export function buildMcpServer(ctx: McpCtx): McpServer {
   registerOrderTools(server, ctx);
   registerSalesTools(server, ctx);
   registerPrinterTools(server, ctx);
+  registerTableTools(server, ctx);
+  registerCallTools(server, ctx);
+  registerKitchenTools(server, ctx);
+  registerProfileTools(server, ctx);
   return server;
 }

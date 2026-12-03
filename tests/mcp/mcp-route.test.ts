@@ -88,7 +88,7 @@ describe("POST /api/mcp", () => {
   it("tools/list traz pedidos, vendas e impressora — e nada de pagamento/senha/conta", async () => {
     const r = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, await signMcpAccessToken("conn1", "e1"));
     const names: string[] = (await r.json()).result.tools.map((t: { name: string }) => t.name);
-    for (const n of ["pedidos_em_andamento", "pedidos_listar", "pedido_detalhe", "pedido_marcar_entregue", "pedido_item_pronto", "vendas_resumo", "impressora_status", "impressora_reimprimir", "impressora_teste", "impressora_configurar", "impressao_automatica"]) {
+    for (const n of ["pedidos_em_andamento", "pedidos_listar", "pedido_detalhe", "pedido_marcar_entregue", "pedido_item_pronto", "vendas_resumo", "impressora_status", "impressora_reimprimir", "impressora_teste", "impressora_configurar", "impressao_automatica", "mesas_listar", "mesas_criar", "mesas_remover", "mesas_link_display", "mesas_personalizar_display", "mesas_rastreio", "chamados_pendentes", "chamado_atendido", "cozinha_status", "cozinha_configurar", "perfil_ver", "perfil_editar", "perfil_link_imagens"]) {
       expect(names).toContain(n);
     }
     expect(names.filter((n) => /senha|password|pagament|payment|gateway|recebe|estorno|refund|excluir_conta|admin|token/i.test(n))).toEqual([]);
