@@ -5,14 +5,14 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 const db = vi.hoisted(() => ({
   loadInvoiceReport: vi.fn(), setInvoiceIssued: vi.fn(), findEstOrder: vi.fn(), emit: vi.fn(),
-  estFind: vi.fn(), docFind: vi.fn(), getSession: vi.fn(),
+  estFind: vi.fn(), docFind: vi.fn(), getSession: vi.fn(), connFind: vi.fn(),
 }));
 vi.mock("@/lib/db/invoice-report", () => ({ loadInvoiceReport: db.loadInvoiceReport, setInvoiceIssued: db.setInvoiceIssued }));
 vi.mock("@/lib/db/mcp-ops", () => ({ findEstOrder: db.findEstOrder }));
 vi.mock("@/lib/db/fiscal", () => ({ emitFiscalForOrder: db.emit }));
 vi.mock("@/lib/auth/session", () => ({ getSession: db.getSession }));
 vi.mock("@/lib/db/prisma", () => ({
-  prisma: { establishment: { findUnique: db.estFind }, fiscalDocument: { findUnique: db.docFind } },
+  prisma: { establishment: { findUnique: db.estFind }, fiscalDocument: { findUnique: db.docFind }, mcpConnection: { findUnique: db.connFind } },
 }));
 
 import { registerInvoiceTools } from "@/lib/mcp/tools/invoice";
@@ -55,20 +55,30 @@ beforeEach(() => {
   db.emit.mockResolvedValue({ ok: true, status: "PROCESSING" });
   db.setInvoiceIssued.mockResolvedValue(2);
   db.getSession.mockResolvedValue(null);
+  db.connFind.mockResolvedValue({ id: "c1", establishmentId: "e1", revokedAt: null });
 });
 
 describe("token do relatório", () => {
   it("preso ao bar e ao período; outro tipo de token não serve", async () => {
-    const t = await signReportToken("e1", "2026-12-01", "2026-12-03");
-    expect(await verifyReportToken(t)).toEqual({ establishmentId: "e1", from: "2026-12-01", to: "2026-12-03" });
+    const t = await signReportToken("e1", "c1", "2026-12-01", "2026-12-03");
+    expect(await verifyReportToken(t)).toEqual({ establishmentId: "e1", connectionId: "c1", from: "2026-12-01", to: "2026-12-03" });
     expect(await verifyReportToken(await signPrintToken("e1"))).toBeNull();
     expect(await verifyReportToken("lixo")).toBeNull();
   });
   it("rota CSV aceita o token e usa o bar/período DELE (ignora de/ate da URL)", async () => {
-    const t = await signReportToken("e1", "2026-12-01", "2026-12-03");
+    const t = await signReportToken("e1", "c1", "2026-12-01", "2026-12-03");
     const r = await csvGET(new Request(`https://jurandir.app.br/api/painel/relatorio-nf?t=${t}&de=2020-01-01&ate=2020-01-02`));
     expect(r.status).toBe(200);
     expect(db.loadInvoiceReport).toHaveBeenCalledWith("e1", "2026-12-01", "2026-12-03");
+  });
+  it("conexão desconectada (ou de outro bar) → link do relatório deixa de valer", async () => {
+    const t = await signReportToken("e1", "c1", "2026-12-01", "2026-12-03");
+    db.connFind.mockResolvedValue({ id: "c1", establishmentId: "e1", revokedAt: new Date() });
+    expect(await verifyReportToken(t)).toBeNull();
+    db.connFind.mockResolvedValue({ id: "c1", establishmentId: "e2", revokedAt: null });
+    expect(await verifyReportToken(t)).toBeNull();
+    const r = await csvGET(new Request(`https://jurandir.app.br/api/painel/relatorio-nf?t=${t}`));
+    expect(r.status).toBe(401);
   });
   it("rota CSV sem sessão e sem token → 401", async () => {
     const r = await csvGET(new Request("https://jurandir.app.br/api/painel/relatorio-nf?de=2026-12-01&ate=2026-12-03"));
@@ -135,6 +145,13 @@ describe("nf_emitir", () => {
     db.docFind.mockResolvedValue({ status: "AUTHORIZED", numero: 12, danfeUrl: "https://x/danfe.pdf" });
     const t = txt(await call("nf_emitir", { pedido: "77", confirmar: true }));
     expect(t).toMatch(/já tem nota/i);
+    expect(db.emit).not.toHaveBeenCalled();
+  });
+  it("última tentativa terminou em ERRO → não reemite pelo assistente (evita nota em dobro), manda conferir no painel", async () => {
+    db.docFind.mockResolvedValue({ status: "ERROR", numero: null, danfeUrl: null });
+    const r = await call("nf_emitir", { pedido: "77", confirmar: true });
+    expect(r.isError).toBe(true);
+    expect(txt(r)).toMatch(/painel/i);
     expect(db.emit).not.toHaveBeenCalled();
   });
   it("pedido de outro bar → não encontrado", async () => {

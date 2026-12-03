@@ -3,7 +3,7 @@ import { sha256Hex } from "@/lib/mcp/oauth";
 
 const m = vi.hoisted(() => ({
   inviteCreate: vi.fn(), inviteFind: vi.fn(), inviteUpdateMany: vi.fn(), inviteFindMany: vi.fn(),
-  userFind: vi.fn(), userCreate: vi.fn(), hash: vi.fn(),
+  userFind: vi.fn(), userCreate: vi.fn(), hash: vi.fn(), attemptCount: vi.fn(), attemptCreate: vi.fn(),
 }));
 vi.mock("@/lib/db/prisma", () => {
   const tx = {
@@ -14,6 +14,7 @@ vi.mock("@/lib/db/prisma", () => {
     prisma: {
       waiterInvite: { create: m.inviteCreate, findUnique: m.inviteFind, findMany: m.inviteFindMany, updateMany: m.inviteUpdateMany },
       user: { findUnique: m.userFind, create: m.userCreate },
+      mcpLoginAttempt: { count: m.attemptCount, create: m.attemptCreate },
       $transaction: async (fn: (t: typeof tx) => unknown) => fn(tx),
     },
   };
@@ -37,6 +38,8 @@ beforeEach(() => {
   m.userFind.mockResolvedValue(null);
   m.userCreate.mockResolvedValue({ id: "u9" });
   m.hash.mockResolvedValue("HASH");
+  m.attemptCount.mockResolvedValue(0);
+  m.attemptCreate.mockResolvedValue({});
 });
 
 describe("createWaiterInvite", () => {
@@ -76,15 +79,23 @@ describe("acceptWaiterInvite", () => {
     expect(await acceptWaiterInvite("TOK", "joao", "segredo1")).toEqual({ ok: false, error: "expired" });
     expect(m.userCreate).not.toHaveBeenCalled();
   });
-  it("login já existe → userTaken, nada criado", async () => {
+  it("login já existe → userTaken, nada criado, tentativa contada no convite", async () => {
     m.userFind.mockResolvedValue({ id: "x" });
     expect(await acceptWaiterInvite("TOK", "joao", "segredo1")).toEqual({ ok: false, error: "userTaken" });
+    expect(m.userCreate).not.toHaveBeenCalled();
+    expect(m.attemptCreate).toHaveBeenCalledWith({ data: { key: "waiter-invite:inv1" } });
+  });
+  it("10 logins já existentes no mesmo convite → convite bloqueado (expired), sem consultar login", async () => {
+    m.attemptCount.mockResolvedValue(10);
+    expect(await acceptWaiterInvite("TOK", "outro", "segredo1")).toEqual({ ok: false, error: "expired" });
+    expect(m.userFind).not.toHaveBeenCalled();
     expect(m.userCreate).not.toHaveBeenCalled();
   });
   it.each([
     ["", "segredo1", "invalidUser"],
     ["joao", "123", "weakPassword"],
     ["a b", "segredo1", "invalidUser"],
+    ["dono@bar.com", "segredo1", "invalidUser"],
   ])("login %j / senha %j → %s", async (u, p, err) => {
     expect(await acceptWaiterInvite("TOK", u, p)).toEqual({ ok: false, error: err });
     expect(m.userCreate).not.toHaveBeenCalled();

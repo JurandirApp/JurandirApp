@@ -1673,7 +1673,7 @@
     "errors": {
       "expired": "Esta invitación expiró o ya fue usada.",
       "userTaken": "Ese usuario ya existe. Elige otro.",
-      "invalidUser": "Usuario inválido: 3 a 120 caracteres, letras, números, punto, guion, _ o @, sin espacios.",
+      "invalidUser": "Login inválido: 3 a 60 caracteres, solo letras, números, punto, guion o _ (sin espacios ni @).",
       "weakPassword": "La contraseña debe tener al menos 6 caracteres.",
       "generic": "Algo salió mal. Inténtalo de nuevo."
     }

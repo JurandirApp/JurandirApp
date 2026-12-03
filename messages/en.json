@@ -1646,7 +1646,7 @@
     "errors": {
       "expired": "This invite has expired or was already used.",
       "userTaken": "That login is taken. Choose another.",
-      "invalidUser": "Invalid login: 3–120 characters, letters, numbers, dot, hyphen, _ or @, no spaces.",
+      "invalidUser": "Invalid login: 3 to 60 characters, only letters, numbers, dot, hyphen or _ (no spaces, no @).",
       "weakPassword": "The password must have at least 6 characters.",
       "generic": "Something went wrong. Try again."
     }

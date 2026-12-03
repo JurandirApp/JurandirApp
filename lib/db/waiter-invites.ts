@@ -3,7 +3,11 @@ import { hashPassword } from "@/lib/auth/password";
 import { randomToken, sha256Hex } from "@/lib/mcp/oauth";
 
 export const WAITER_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
-const LOGIN_RE = /^[a-z0-9._@-]{3,120}$/;
+// Sem "@": login de garçom não pode ser e-mail (senão o link do convite viraria
+// um jeito de descobrir quais e-mails têm conta, e o garçom poderia tomar o e-mail de alguém).
+const LOGIN_RE = /^[a-z0-9._-]{3,60}$/;
+/** Logins já existentes tentados no MESMO convite antes de ele ser bloqueado. */
+const MAX_TAKEN_TRIES = 10;
 const MIN_PASSWORD = 6;
 
 /** Convite (só o hash vai pro banco). Devolve o token cru pra montar o link. */
@@ -50,6 +54,10 @@ export async function acceptWaiterInvite(token: string, login: string, password:
   if (typeof password !== "string" || password.length < MIN_PASSWORD) return { ok: false, error: "weakPassword" };
   const inv = await findValidInvite(token);
   if (!inv) return { ok: false, error: "expired" };
+  const triesKey = `waiter-invite:${inv.id}`;
+  if ((await prisma.mcpLoginAttempt.count({ where: { key: triesKey } })) >= MAX_TAKEN_TRIES) {
+    return { ok: false, error: "expired" };
+  }
   const passwordHash = await hashPassword(password);
   return prisma.$transaction(async (tx) => {
     const used = await tx.waiterInvite.updateMany({
@@ -67,10 +75,11 @@ export async function acceptWaiterInvite(token: string, login: string, password:
     });
     await tx.waiterInvite.updateMany({ where: { id: inv.id }, data: { userId: created.id } });
     return { ok: true as const, name: inv.name, establishmentId: inv.establishmentId, connectionId: inv.connectionId, userId: created.id };
-  }).catch((e: unknown) => {
-    if (e instanceof UserTakenError) return { ok: false as const, error: "userTaken" as const };
-    if (typeof e === "object" && e && (e as { code?: string }).code === "P2002") return { ok: false as const, error: "userTaken" as const };
-    throw e;
+  }).catch(async (e: unknown) => {
+    const taken = e instanceof UserTakenError || (typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002");
+    if (!taken) throw e;
+    await prisma.mcpLoginAttempt.create({ data: { key: triesKey } });
+    return { ok: false as const, error: "userTaken" as const };
   });
 }
 

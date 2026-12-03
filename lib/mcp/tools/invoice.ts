@@ -46,7 +46,7 @@ export function registerInvoiceTools(server: McpServer, ctx: McpCtx) {
           throw e;
         }
         const s = report.summary;
-        const t = encodeURIComponent(await signReportToken(est, de, ate));
+        const t = encodeURIComponent(await signReportToken(est, ctx.connectionId, de, ate));
         const base = mcpBaseUrl();
         const period = de === ate ? brDate(de) : `${brDate(de)} a ${brDate(ate)}`;
         const noNcm = s.byProduct.filter((p) => !p.fiscal?.ncm).map((p) => p.name);
@@ -118,6 +118,13 @@ export function registerInvoiceTools(server: McpServer, ctx: McpCtx) {
         if (doc && isLiveDoc(doc.status)) {
           return text(
             `O pedido #${o.number} já tem nota (${DOC_LABEL[doc.status] ?? doc.status}${doc.numero ? `, nº ${doc.numero}` : ""}). Nada foi emitido de novo.${doc.danfeUrl ? `\nDANFE: ${doc.danfeUrl}` : ""}`,
+          );
+        }
+        if (doc?.status === "ERROR") {
+          // ERRO = o emissor não respondeu com clareza (pode ter autorizado mesmo assim).
+          // Reemitir às cegas pode gerar nota em dobro: isso fica pro painel, que mostra o histórico.
+          throw new McpUserError(
+            `A última tentativa de nota do pedido #${o.number} terminou em erro sem resposta clara do emissor. Para não gerar nota em dobro, confira e reemita pelo painel do estabelecimento.`,
           );
         }
         if (!confirmar) {

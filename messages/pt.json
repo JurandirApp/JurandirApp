@@ -1646,7 +1646,7 @@
     "errors": {
       "expired": "Este convite expirou ou já foi usado.",
       "userTaken": "Esse login já existe. Escolha outro.",
-      "invalidUser": "Login inválido: 3 a 120 caracteres, só letras, números, ponto, hífen, _ ou @, sem espaço.",
+      "invalidUser": "Login inválido: 3 a 60 caracteres, só letras, números, ponto, hífen ou _ (sem espaço e sem @).",
       "weakPassword": "A senha precisa ter pelo menos 6 caracteres.",
       "generic": "Não deu certo agora. Tente de novo."
     }
