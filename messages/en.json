@@ -1630,5 +1630,25 @@
     "colWhat": "What it did",
     "confirmTitle": "Disconnect assistant?",
     "confirmBody": "{client} loses access to your venue right away. To use it again you need to connect once more."
+  },
+  "waiterInvite": {
+    "metaTitle": "Waiter invite · Jurandir",
+    "expired": "This invite has expired, was already used or was cancelled. Ask the venue for a new one.",
+    "title": "Hi, {name}! {bar} invited you to be a waiter on Jurandir",
+    "hint": "Choose your login and a password. You will use them in the Jurandir app.",
+    "user": "Login (e.g. john.smith)",
+    "password": "Password (at least 6)",
+    "confirm": "Repeat the password",
+    "submit": "Create my access",
+    "sending": "Creating…",
+    "mismatch": "Passwords do not match.",
+    "done": "Done! Sign in to the Jurandir app with the login {user} and your password.",
+    "errors": {
+      "expired": "This invite has expired or was already used.",
+      "userTaken": "That login is taken. Choose another.",
+      "invalidUser": "Invalid login: 3–120 characters, letters, numbers, dot, hyphen, _ or @, no spaces.",
+      "weakPassword": "The password must have at least 6 characters.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

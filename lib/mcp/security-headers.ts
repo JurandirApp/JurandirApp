@@ -8,7 +8,7 @@ export function mcpPageSecurityHeaders(): { source: string; headers: { key: stri
     { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
     { key: "X-Frame-Options", value: "DENY" },
   ];
-  return ["/mcp/autorizar", "/:locale(en|es)/mcp/autorizar", "/fotos", "/:locale(en|es)/fotos"].map((source) => ({
+  return ["/mcp/autorizar", "/:locale(en|es)/mcp/autorizar", "/fotos", "/:locale(en|es)/fotos", "/convite-garcom", "/:locale(en|es)/convite-garcom"].map((source) => ({
     source,
     headers,
   }));

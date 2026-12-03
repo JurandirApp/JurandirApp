@@ -1630,5 +1630,25 @@
     "colWhat": "O que fez",
     "confirmTitle": "Desconectar assistente?",
     "confirmBody": "O {client} perde o acesso ao seu estabelecimento na hora. Para usar de novo, é preciso conectar outra vez."
+  },
+  "waiterInvite": {
+    "metaTitle": "Convite de garçom · Jurandir",
+    "expired": "Este convite expirou, já foi usado ou foi cancelado. Peça um novo ao estabelecimento.",
+    "title": "Olá, {name}! {bar} convidou você para ser garçom no Jurandir",
+    "hint": "Escolha o seu login e uma senha. Você vai usar no app Jurandir.",
+    "user": "Login (ex.: joao.silva)",
+    "password": "Senha (mínimo 6)",
+    "confirm": "Repita a senha",
+    "submit": "Criar meu acesso",
+    "sending": "Criando…",
+    "mismatch": "As senhas não são iguais.",
+    "done": "Pronto! Entre no app Jurandir com o login {user} e a sua senha.",
+    "errors": {
+      "expired": "Este convite expirou ou já foi usado.",
+      "userTaken": "Esse login já existe. Escolha outro.",
+      "invalidUser": "Login inválido: 3 a 120 caracteres, só letras, números, ponto, hífen, _ ou @, sem espaço.",
+      "weakPassword": "A senha precisa ter pelo menos 6 caracteres.",
+      "generic": "Não deu certo agora. Tente de novo."
+    }
   }
 }

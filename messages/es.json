@@ -1657,5 +1657,25 @@
     "colWhat": "Qué hizo",
     "confirmTitle": "¿Desconectar asistente?",
     "confirmBody": "{client} pierde el acceso a tu establecimiento al instante. Para usarlo de nuevo hay que conectarlo otra vez."
+  },
+  "waiterInvite": {
+    "metaTitle": "Invitación de mesero · Jurandir",
+    "expired": "Esta invitación expiró, ya fue usada o fue cancelada. Pide una nueva al local.",
+    "title": "¡Hola, {name}! {bar} te invitó a ser mesero en Jurandir",
+    "hint": "Elige tu usuario y una contraseña. Los usarás en la app Jurandir.",
+    "user": "Usuario (ej.: juan.perez)",
+    "password": "Contraseña (mínimo 6)",
+    "confirm": "Repite la contraseña",
+    "submit": "Crear mi acceso",
+    "sending": "Creando…",
+    "mismatch": "Las contraseñas no coinciden.",
+    "done": "¡Listo! Entra a la app Jurandir con el usuario {user} y tu contraseña.",
+    "errors": {
+      "expired": "Esta invitación expiró o ya fue usada.",
+      "userTaken": "Ese usuario ya existe. Elige otro.",
+      "invalidUser": "Usuario inválido: 3 a 120 caracteres, letras, números, punto, guion, _ o @, sin espacios.",
+      "weakPassword": "La contraseña debe tener al menos 6 caracteres.",
+      "generic": "Algo salió mal. Inténtalo de nuevo."
+    }
   }
 }
