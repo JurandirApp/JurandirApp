@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
+import { verifyReportToken } from "@/lib/auth/report-link";
 import { getEstablishment } from "@/lib/db/panel";
 import { loadInvoiceReport } from "@/lib/db/invoice-report";
 import { brDateTime, methodText, type MethodKey } from "@/lib/domain/invoice-report";
@@ -27,17 +28,29 @@ export default async function RelatorioNfPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ de?: string; ate?: string }>;
+  searchParams: Promise<{ de?: string; ate?: string; t?: string }>;
 }) {
   const { locale } = await params;
-  const { de = "", ate = "" } = await searchParams;
+  const sp = await searchParams;
   setRequestLocale(locale);
-  const session = await getSession();
-  if (session?.role !== "ESTABLISHMENT" || !session.establishmentId) {
-    redirect({ href: "/login", locale });
-    return null;
+  // Link do conector de IA (?t=): bar + período vêm do token, não da URL.
+  const grant = sp.t ? await verifyReportToken(sp.t) : null;
+  let estId: string;
+  let de: string;
+  let ate: string;
+  if (grant) {
+    ({ establishmentId: estId, from: de, to: ate } = grant);
+  } else {
+    const session = await getSession();
+    if (sp.t || session?.role !== "ESTABLISHMENT" || !session.establishmentId) {
+      redirect({ href: "/login", locale });
+      return null;
+    }
+    estId = session.establishmentId;
+    de = sp.de ?? "";
+    ate = sp.ate ?? "";
   }
-  const est = await getEstablishment(session.establishmentId);
+  const est = await getEstablishment(estId);
   if (!est) {
     redirect({ href: "/login", locale });
     return null;
