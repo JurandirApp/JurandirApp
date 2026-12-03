@@ -95,7 +95,9 @@ export function registerProfileTools(server: McpServer, ctx: McpCtx): void {
         await patchEstProfile(est, data);
         const changed = Object.keys(args).filter((k) => args[k as keyof typeof args] !== undefined);
         await ctx.audit("perfil_editar", `Perfil: ${changed.join(", ")}`);
-        return text(`Perfil atualizado (${changed.join(", ")}).`);
+        return text(
+          `Perfil atualizado (${changed.join(", ")}).${args.horario ? ` Horário salvo: ${weekText(parseWeekArg(args.horario))}.` : ""}`,
+        );
       }),
   );
 

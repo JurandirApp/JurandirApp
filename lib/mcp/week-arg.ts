@@ -11,13 +11,32 @@ const windowSchema = z.object({
   fecha: z.string().describe("HH:MM (pode ser depois da meia-noite, ex.: 02:00)"),
 });
 
-/** Semana inteira: dia omitido = fechado. Até 2 turnos por dia. */
+/** "Terça-feira" → "terca"; "SÁBADO" → "sabado". */
+export function normalizeDayKey(k: string): string {
+  return k
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[-\s]*feira$/, "");
+}
+
+/** Semana inteira: dia omitido = fechado. Até 2 turnos por dia. Aceita dia com
+ *  acento/"-feira"; dia desconhecido é ERRO (senão viraria "fechado" em silêncio). */
 export const weekArgSchema = z
-  .object(Object.fromEntries(DAY_KEYS.map((d) => [d, z.array(windowSchema).optional()])) as Record<
-    (typeof DAY_KEYS)[number],
-    z.ZodOptional<z.ZodArray<typeof windowSchema>>
-  >)
-  .describe("Horário da semana inteira. Dia não informado = fechado. Até 2 turnos por dia.");
+  .preprocess(
+    (v) =>
+      v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [normalizeDayKey(k), x]))
+        : v,
+    z
+      .object(Object.fromEntries(DAY_KEYS.map((d) => [d, z.array(windowSchema).optional()])) as Record<
+        (typeof DAY_KEYS)[number],
+        z.ZodOptional<z.ZodArray<typeof windowSchema>>
+      >)
+      .strict(),
+  )
+  .describe("Horário da semana inteira (domingo, segunda, terca, quarta, quinta, sexta, sabado). Dia não informado = fechado. Até 2 turnos por dia.");
 
 export type WeekArg = Partial<Record<(typeof DAY_KEYS)[number], { abre: string; fecha: string }[]>>;
 

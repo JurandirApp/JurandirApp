@@ -96,6 +96,21 @@ describe("cozinha", () => {
     await call("cozinha_configurar", { categorias: ["Alimentos", "Snacks"] });
     expect(db.saveKitchenConfig.mock.calls[0][1]).toEqual(cur);
   });
+  it("semana sem horário com categorias → avisa que fica SEMPRE aberta", async () => {
+    const r = await call("cozinha_configurar", { horario: {}, categorias: ["Alimentos"] });
+    expect(txt(r)).toMatch(/sempre aberta/i);
+    expect(txt(r)).toMatch(/não dá para fechar|nao da para fechar|não fecha/i);
+  });
+  it("descrição explica que semana vazia = sempre aberta", async () => {
+    const server = new McpServer({ name: "t", version: "1" });
+    registerKitchenTools(server, ctx);
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await server.connect(a);
+    const c = new Client({ name: "c", version: "1" });
+    await c.connect(b);
+    const d = (await c.listTools()).tools.find((t) => t.name === "cozinha_configurar")!.description!;
+    expect(d).toMatch(/sem nenhum horário.*sempre aberta/i);
+  });
   it("categoria fora da lista → erro", async () => {
     const r = await call("cozinha_configurar", { categorias: ["Pizzas"] });
     expect(r.isError).toBe(true);

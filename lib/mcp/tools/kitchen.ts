@@ -46,7 +46,7 @@ export function registerKitchenTools(server: McpServer, ctx: McpCtx): void {
     "cozinha_configurar",
     {
       title: "Configurar horário da cozinha",
-      description: `Define o horário da cozinha (semana inteira; dia omitido = fechado) e/ou as categorias que são da cozinha (${CATEGORY_NAMES.join(", ")}). Não existe "fechar agora": para fechar mais cedo, ajuste o horário do dia. Horário vazio + sem categorias = cozinha sempre aberta.`,
+      description: `Define o horário da cozinha (semana inteira; dia omitido = fechado) e/ou as categorias que são da cozinha (${CATEGORY_NAMES.join(", ")}). Não existe "fechar agora": para fechar mais cedo, ajuste o horário do dia. ATENÇÃO: semana sem nenhum horário (ou sem categorias) = cozinha SEMPRE ABERTA — não dá para fechar a semana toda por aqui; para fechar um dia, omita só aquele dia.`,
       inputSchema: {
         horario: weekArgSchema.optional(),
         categorias: z.array(z.string()).max(20).optional(),
@@ -63,10 +63,13 @@ export function registerKitchenTools(server: McpServer, ctx: McpCtx): void {
         await ctx.assertWriteBudget();
         const saved = await saveKitchenConfig(est, hours ?? cur.config.hours, categorias ?? cur.config.categories);
         await ctx.audit("cozinha_configurar", `Cozinha: ${weekText(saved.hours)} · ${saved.categories.join(", ") || "sem categorias"}`);
+        if (kitchenConfigured(saved)) {
+          return text(`Cozinha salva. Horário: ${weekText(saved.hours)} · categorias: ${saved.categories.join(", ")}.`);
+        }
         return text(
-          kitchenConfigured(saved)
-            ? `Cozinha salva. Horário: ${weekText(saved.hours)} · categorias: ${saved.categories.join(", ")}.`
-            : "Salvo. Sem horário e categorias juntos a cozinha fica sempre aberta.",
+          saved.categories.length
+            ? "Salvo, mas a semana ficou SEM nenhum horário: assim a cozinha fica SEMPRE ABERTA (não dá para fechar a semana toda por aqui). Para fechar só alguns dias, informe os dias abertos."
+            : "Salvo. Sem categorias da cozinha, ela fica SEMPRE ABERTA (não dá para fechar sem dizer quais categorias são da cozinha).",
         );
       }),
   );

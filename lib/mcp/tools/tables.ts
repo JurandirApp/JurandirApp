@@ -4,7 +4,7 @@ import { createQrSpotsBatch, deleteQrSpot, listQrSpots } from "@/lib/db/qr";
 import { getEstQrTent, setEstQrTent } from "@/lib/db/mcp-ops";
 import { listTableDetail, listTableTracking } from "@/lib/db/tracking";
 import { QR_BATCH_MAX, QR_LABEL_MAX, rangeLabels, validateBatchLabels } from "@/lib/domain/qr-batch";
-import { normalizeQrTentConfig } from "@/lib/domain/qr-tent";
+import { normalizeQrTentConfig, QR_TENT_LIMITS } from "@/lib/domain/qr-tent";
 import { brDateTime } from "@/lib/domain/invoice-report";
 import { signPrintToken } from "@/lib/auth/print-link";
 import { McpUserError, type McpCtx } from "../context";
@@ -121,14 +121,17 @@ export function registerTableTools(server: McpServer, ctx: McpCtx): void {
       description:
         "Muda os textos do display impresso com o QR (título linha 1 e 2, balão, endereço, horário), se mostra o nome da mesa e a logo, e o fundo da logo (#rrggbb ou transparent). Texto vazio volta ao padrão. Só os campos informados mudam.",
       inputSchema: {
-        titulo1: z.string().max(100).optional(),
-        titulo2: z.string().max(100).optional(),
-        balao: z.string().max(200).optional(),
-        endereco: z.string().max(200).optional(),
-        horario: z.string().max(200).optional(),
+        titulo1: z.string().max(QR_TENT_LIMITS.headline1).optional(),
+        titulo2: z.string().max(QR_TENT_LIMITS.headline2).optional(),
+        balao: z.string().max(QR_TENT_LIMITS.bubble).optional(),
+        endereco: z.string().max(QR_TENT_LIMITS.address).optional().describe("Até 3 linhas"),
+        horario: z.string().max(QR_TENT_LIMITS.hours).optional().describe("Até 3 linhas"),
         mostrarMesa: z.boolean().optional(),
         mostrarLogo: z.boolean().optional(),
-        fundoLogo: z.string().max(20).optional(),
+        fundoLogo: z
+          .string()
+          .regex(/^(#[0-9a-fA-F]{6}|transparent)$/, "Use #rrggbb (ex.: #ffffff) ou transparent")
+          .optional(),
       },
     },
     (args) =>

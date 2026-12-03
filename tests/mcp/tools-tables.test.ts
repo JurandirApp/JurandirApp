@@ -112,6 +112,16 @@ describe("mesas_personalizar_display", () => {
     });
     expect(ctx.audit).toHaveBeenCalled();
   });
+  it("texto maior que o display comporta → erro, nada salvo", async () => {
+    const r = await call("mesas_personalizar_display", { titulo1: "x".repeat(29) });
+    expect(r.isError).toBe(true);
+    expect(db.setEstQrTent).not.toHaveBeenCalled();
+  });
+  it("cor de fundo inválida → erro (não apaga a cor atual)", async () => {
+    const r = await call("mesas_personalizar_display", { fundoLogo: "preto" });
+    expect(r.isError).toBe(true);
+    expect(db.setEstQrTent).not.toHaveBeenCalled();
+  });
   it("texto vazio volta ao padrão", async () => {
     await call("mesas_personalizar_display", { titulo1: "" });
     expect(db.setEstQrTent.mock.calls[0][1].headline1).toBeUndefined();

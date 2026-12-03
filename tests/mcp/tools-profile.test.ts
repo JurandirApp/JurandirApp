@@ -60,6 +60,18 @@ describe("perfil_editar", () => {
     expect(typeof data.dayStartHour).toBe("number");
     expect(data.dayStartSet).toBe(true);
   });
+  it("dias com acento (terça, sábado) não somem; resposta mostra o horário salvo", async () => {
+    const r = await call("perfil_editar", { horario: { "terça": [{ abre: "18:00", fecha: "02:00" }], "sábado": [{ abre: "18:00", fecha: "02:00" }] } });
+    const data = db.estUpdate.mock.calls[0][0].data;
+    expect(data.weeklyHours[2]).toEqual([{ o: "18:00", c: "02:00" }]);
+    expect(data.weeklyHours[6]).toEqual([{ o: "18:00", c: "02:00" }]);
+    expect(txt(r)).toMatch(/Ter/);
+  });
+  it("dia desconhecido → erro (não vira fechado em silêncio)", async () => {
+    const r = await call("perfil_editar", { horario: { sextou: [{ abre: "18:00", fecha: "02:00" }] } });
+    expect(r.isError).toBe(true);
+    expect(db.estUpdate).not.toHaveBeenCalled();
+  });
   it("campo vazio limpa (exceto nome)", async () => {
     await call("perfil_editar", { site: "" });
     expect(db.estUpdate.mock.calls[0][0].data).toEqual({ website: null });
