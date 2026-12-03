@@ -662,6 +662,9 @@
       "print": "Imprimir / Salvar PDF"
     },
     "audit": {
+      "loading": "Carregando vendas…",
+      "loadError": "Não foi possível carregar as vendas. Tente de novo.",
+      "capped": "Mostrando as 3.000 mais recentes — filtre por data para ver mais antigas.",
       "title": "Auditoria de transações",
       "description": "Registro de todas as vendas do seu estabelecimento para conferência e gestão. Filtre por período, mesa ou forma de pagamento para localizar uma transação rapidamente.",
       "from": "De",

@@ -25,7 +25,7 @@ import { enqueueOrderReprint, enqueueTestJob } from "@/lib/db/print";
 import { reconcileOrder } from "@/lib/db/payments";
 import { getPagbankDebitEnabled } from "@/lib/db/settings";
 import { emitFiscalForOrder } from "@/lib/db/fiscal";
-import { listPanelOrders, listPanelPrintJobs } from "@/lib/db/panel";
+import { AUDIT_MAX, listAuditPanelOrders, listPanelOrders, listPanelPrintJobs } from "@/lib/db/panel";
 import { toPanelMenuItem, toPanelOrder, toPanelPrintJob } from "@/lib/panel/adapters";
 import { cloudinaryConfigured, signUpload, type SignedUpload } from "@/lib/cloudinary";
 import { getOAuthUrl, signState, probePixReady } from "@/lib/payments/mercadopago";
@@ -81,6 +81,36 @@ async function requireEst() {
   const s = await getSession();
   if (s?.role !== "ESTABLISHMENT" || !s.establishmentId) throw new Error("unauthorized");
   return s;
+}
+
+const isYmd = (s: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+
+/** Auditoria: vendas PAGAS do bar no período (dia operacional do bar). Sem
+ *  datas = histórico inteiro (até AUDIT_MAX; `capped` avisa quando passou). */
+export async function listAuditOrdersAction(
+  from: string,
+  to: string,
+): Promise<{ orders: Order[]; capped: boolean }> {
+  const s = await requireEst();
+  const f = typeof from === "string" && isYmd(from) ? from : "";
+  const t = typeof to === "string" && isYmd(to) ? to : "";
+  let createdAt: { gte?: Date; lt?: Date } | undefined;
+  if (f || t) {
+    const est = await prisma.establishment.findUnique({
+      where: { id: s.establishmentId! },
+      select: { dayStartHour: true },
+    });
+    const h = est?.dayStartHour ?? 0;
+    createdAt = {};
+    if (f) createdAt.gte = periodRange({ kind: "custom", from: f, to: f }, h, Date.now()).from;
+    if (t) createdAt.lt = periodRange({ kind: "custom", from: t, to: t }, h, Date.now()).to;
+  }
+  const rows = await listAuditPanelOrders(s.establishmentId!, createdAt);
+  return { orders: rows.slice(0, AUDIT_MAX).map(toPanelOrder), capped: rows.length > AUDIT_MAX };
 }
 
 /** Re-fetch the session establishment's orders do período pedido (default: hoje).

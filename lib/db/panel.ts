@@ -53,6 +53,36 @@ export function listPanelOrders(
     },
   });
 }
+/** Teto da Auditoria (histórico inteiro); acima disso o painel pede filtro por data. */
+export const AUDIT_MAX = 3000;
+
+/** Pedidos PAGOS do bar (Auditoria): sem período = histórico inteiro.
+ *  Busca AUDIT_MAX + 1 pra saber se passou do teto. */
+export function listAuditPanelOrders(
+  establishmentId: string,
+  createdAt?: { gte?: Date; lt?: Date },
+) {
+  return prisma.order.findMany({
+    where: {
+      establishmentId,
+      status: { not: "AWAITING_PAYMENT" },
+      ...(createdAt ? { createdAt } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: AUDIT_MAX + 1,
+    include: {
+      items: true,
+      payment: true,
+      splitShares: true,
+      events: {
+        where: { type: { in: ["PICKED", "DELIVERED"] }, waiterId: { not: null } },
+        orderBy: { at: "asc" },
+        select: { type: true, waiter: { select: { name: true } } },
+      },
+    },
+  });
+}
+
 export function listPanelMenu(establishmentId: string) {
   return prisma.menuItem.findMany({
     where: { establishmentId },

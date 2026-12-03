@@ -662,6 +662,9 @@
       "print": "Print / Save PDF"
     },
     "audit": {
+      "loading": "Loading sales…",
+      "loadError": "Couldn't load sales. Try again.",
+      "capped": "Showing the 3,000 most recent — filter by date to see older ones.",
       "title": "Transaction audit",
       "description": "Record of all your establishment's sales for review and management. Filter by period, table or payment method to find a transaction quickly.",
       "from": "From",

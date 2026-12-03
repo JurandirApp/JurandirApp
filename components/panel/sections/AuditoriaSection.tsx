@@ -1,18 +1,37 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Icon } from "@/components/ui/Icon";
-import { GW } from "@/lib/data/panel";
-import { fmtFull, money, padId, ymd } from "@/lib/panel/helpers";
+import { GW, type Order } from "@/lib/data/panel";
+import { listAuditOrdersAction } from "@/lib/actions/panel";
+import { fmtFull, money, padId } from "@/lib/panel/helpers";
 import { usePanel } from "../context";
 
 const AUD_SIZE = 8;
 
 export function AuditoriaSection() {
-  const { orders, aud, setAud, clearAud, audPage, setAudPage } = usePanel();
+  const { aud, setAud, clearAud, audPage, setAudPage } = usePanel();
   const t = useTranslations("panel.audit");
+  // A Auditoria busca as vendas no servidor (independente do período da tela
+  // de Pedidos): sem datas = histórico inteiro; com datas = aquele período.
+  const reqKey = `${aud.from}|${aud.to}`;
+  const [res, setRes] = useState<{ key: string; orders: Order[]; capped: boolean; err: boolean } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const key = `${aud.from}|${aud.to}`;
+    listAuditOrdersAction(aud.from, aud.to)
+      .then((r) => alive && setRes({ key, orders: r.orders, capped: r.capped, err: false }))
+      .catch(() => alive && setRes({ key, orders: [], capped: false, err: true }));
+    return () => {
+      alive = false;
+    };
+  }, [aud.from, aud.to]);
+  const loading = res?.key !== reqKey;
+  const loadErr = !loading && res.err;
+  const capped = !loading && res.capped;
+  const orders = useMemo(() => (loading ? [] : res.orders), [loading, res]);
   const tps = useTranslations("panel.payShort");
   const methodLabel = (m: string) => (m === "split" ? t("methodSplit") : tps(m));
 
@@ -38,10 +57,8 @@ export function AuditoriaSection() {
     [orders],
   );
 
+  // Datas já vêm filtradas do servidor (pelo dia operacional do bar).
   const filtered = audAll.filter((r) => {
-    const y = ymd(r.o.ts);
-    if (aud.from && y < aud.from) return false;
-    if (aud.to && y > aud.to) return false;
     if (aud.mesa && r.o.loc !== aud.mesa) return false;
     if (aud.method && r.m !== aud.method) return false;
     return true;
@@ -118,7 +135,12 @@ export function AuditoriaSection() {
         </div>
         <div className="mt-3 flex items-center justify-between">
           <span className="text-xs text-ink/60">
-            {t("count", { shown: total, total: audAll.length })}
+            {loading
+              ? t("loading")
+              : loadErr
+                ? t("loadError")
+                : t("count", { shown: total, total: audAll.length })}
+            {!loading && capped && <span className="ml-2 text-coral">{t("capped")}</span>}
           </span>
           {hasFilter && (
             <button
