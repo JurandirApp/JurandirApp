@@ -53,3 +53,12 @@ describe("shouldShowAppBanner", () => {
     expect(shouldShowAppBanner({ ...base, dismissedAt: Number.NaN })).toBe(true);
   });
 });
+
+describe("storeOrder (selos da landing)", () => {
+  it("Android vê o Google Play primeiro; iPhone e computador, a App Store", async () => {
+    const { storeOrder } = await import("@/lib/app/app-download-banner");
+    expect(storeOrder(ANDROID)).toEqual(["android", "ios"]);
+    expect(storeOrder(IPHONE)).toEqual(["ios", "android"]);
+    expect(storeOrder(DESKTOP)).toEqual(["ios", "android"]);
+  });
+});

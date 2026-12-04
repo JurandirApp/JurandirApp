@@ -26,6 +26,7 @@
     "search": "Buscar",
     "allCities": "Todas las ciudades",
     "haveBusiness": "Tengo un bar, restaurante o kiosco",
+    "getApp": "Descarga la app",
     "stats": [
       {
         "n": "0",
@@ -36,7 +37,7 @@
         "label": "del QR al pedido"
       },
       {
-        "n": "4",
+        "n": "5",
         "label": "formas de pago"
       },
       {
@@ -102,7 +103,30 @@
       },
       {
         "title": "Paga en el celular",
-        "desc": "Pix, tarjeta, a meses o USDC. Divide la cuenta con tus amigos fácilmente."
+        "desc": "Pix, tarjeta de crédito o débito, Apple Pay y Google Pay. Divide la cuenta con tus amigos fácilmente."
+      }
+    ]
+  },
+  "stores": {
+    "appStoreSmall": "Descárgalo en",
+    "googlePlaySmall": "Disponible en"
+  },
+  "appDownload": {
+    "eyebrow": "App de Jurandir",
+    "heading": "Pide aún más rápido con la app",
+    "subtitle": "Escanea el QR con la app y el menú del bar se abre al instante. Y puedes seguir todo desde el celular.",
+    "items": [
+      {
+        "title": "Sigue tu pedido",
+        "desc": "Mira cuándo se está preparando y cuándo fue entregado."
+      },
+      {
+        "title": "Llama al mesero",
+        "desc": "Un toque y el mesero recibe el aviso en su celular."
+      },
+      {
+        "title": "Divide la cuenta",
+        "desc": "Cada uno paga su parte desde su propio celular."
       }
     ]
   },
@@ -141,6 +165,7 @@
     "cta": "Quiero Jurandir en mi negocio",
     "alreadyPartner": "¿Ya eres socio?",
     "accessPanel": "Acceder al panel",
+    "getApp": "Descarga la app",
     "tagline": "Tu mesero digital",
     "copyright": "© 2026 Jurandir"
   },

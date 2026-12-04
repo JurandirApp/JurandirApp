@@ -26,6 +26,7 @@
     "search": "Buscar",
     "allCities": "Todas as cidades",
     "haveBusiness": "Tenho um bar, restaurante ou quiosque",
+    "getApp": "Baixe o app",
     "stats": [
       {
         "n": "0",
@@ -36,7 +37,7 @@
         "label": "do QR ao pedido"
       },
       {
-        "n": "4",
+        "n": "5",
         "label": "formas de pagar"
       },
       {
@@ -102,7 +103,30 @@
       },
       {
         "title": "Paga no celular",
-        "desc": "Pix, cartão, parcelado ou USDC. Divide a conta com a galera fácil."
+        "desc": "Pix, cartão de crédito ou débito, Apple Pay e Google Pay. Divide a conta com a galera fácil."
+      }
+    ]
+  },
+  "stores": {
+    "appStoreSmall": "Baixar na",
+    "googlePlaySmall": "Disponível no"
+  },
+  "appDownload": {
+    "eyebrow": "App do Jurandir",
+    "heading": "Peça ainda mais rápido pelo app",
+    "subtitle": "Escaneia o QR com o app e o cardápio do bar abre na hora. E dá para acompanhar tudo pelo celular.",
+    "items": [
+      {
+        "title": "Acompanhe seu pedido",
+        "desc": "Veja quando está sendo preparado e quando foi entregue."
+      },
+      {
+        "title": "Chame o garçom",
+        "desc": "Um toque e o garçom recebe o aviso no celular dele."
+      },
+      {
+        "title": "Divida a conta",
+        "desc": "Cada um paga a sua parte pelo próprio celular."
       }
     ]
   },
@@ -141,6 +165,7 @@
     "cta": "Quero o Jurandir no meu negócio",
     "alreadyPartner": "Já é parceiro?",
     "accessPanel": "Acessar o painel",
+    "getApp": "Baixe o app",
     "tagline": "Seu garçom digital",
     "copyright": "© 2026 Jurandir"
   },

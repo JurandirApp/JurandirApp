@@ -9,6 +9,7 @@ import { useLeadModal } from "./lead-modal";
 import { useRankingFilters } from "./ranking-filters";
 import { Mascot } from "./Mascot";
 import { Marquee } from "./Marquee";
+import { StoreBadges } from "./StoreBadges";
 
 export function Hero({ cities }: { cities: string[] }) {
   const t = useTranslations("hero");
@@ -132,6 +133,11 @@ export function Hero({ cities }: { cities: string[] }) {
             <Icon name="storefront" size={15} />
             {t("haveBusiness")}
           </button>
+
+          <div className="mt-6 animate-fade-up" style={{ animationDelay: ".33s" }}>
+            <p className="m-0 mb-2 text-xs font-bold uppercase tracking-[.1em] text-ink/50">{t("getApp")}</p>
+            <StoreBadges />
+          </div>
 
           <dl
             className="mx-auto mt-10 grid w-fit animate-fade-up grid-cols-2 gap-x-10 gap-y-6 text-center sm:mx-0 sm:w-auto sm:max-w-[512px] sm:grid-cols-4 sm:gap-x-4 sm:text-left"

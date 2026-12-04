@@ -26,6 +26,7 @@
     "search": "Search",
     "allCities": "All cities",
     "haveBusiness": "I own a bar, restaurant or kiosk",
+    "getApp": "Get the app",
     "stats": [
       {
         "n": "0",
@@ -36,7 +37,7 @@
         "label": "from QR to order"
       },
       {
-        "n": "4",
+        "n": "5",
         "label": "ways to pay"
       },
       {
@@ -102,7 +103,30 @@
       },
       {
         "title": "Pay on your phone",
-        "desc": "Pix, card, installments or USDC. Split the bill with your crew easily."
+        "desc": "Pix, credit or debit card, Apple Pay and Google Pay. Split the bill with your crew easily."
+      }
+    ]
+  },
+  "stores": {
+    "appStoreSmall": "Download on the",
+    "googlePlaySmall": "Get it on"
+  },
+  "appDownload": {
+    "eyebrow": "Jurandir app",
+    "heading": "Order even faster with the app",
+    "subtitle": "Scan the QR with the app and the bar's menu opens right away. And you can follow everything on your phone.",
+    "items": [
+      {
+        "title": "Track your order",
+        "desc": "See when it's being prepared and when it's been delivered."
+      },
+      {
+        "title": "Call the waiter",
+        "desc": "One tap and the waiter gets the alert on their phone."
+      },
+      {
+        "title": "Split the bill",
+        "desc": "Everyone pays their share from their own phone."
       }
     ]
   },
@@ -141,6 +165,7 @@
     "cta": "I want Jurandir at my business",
     "alreadyPartner": "Already a partner?",
     "accessPanel": "Access the panel",
+    "getApp": "Get the app",
     "tagline": "Your digital waiter",
     "copyright": "© 2026 Jurandir"
   },

@@ -30,3 +30,8 @@ export function shouldShowAppBanner(o: {
   if (d != null && Number.isFinite(d) && o.now - d < APP_BANNER_SNOOZE_MS) return false;
   return true;
 }
+
+/** Ordem dos selos das lojas: a do aparelho primeiro (Android → Google Play). */
+export function storeOrder(ua: string): ("ios" | "android")[] {
+  return storeFor(ua)?.platform === "android" ? ["android", "ios"] : ["ios", "android"];
+}

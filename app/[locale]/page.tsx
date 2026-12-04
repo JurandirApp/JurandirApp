@@ -7,6 +7,7 @@ import { Hero } from "@/components/site/Hero";
 import { Categories } from "@/components/site/Categories";
 import { Benefits } from "@/components/site/Benefits";
 import { HowItWorks } from "@/components/site/HowItWorks";
+import { AppDownload } from "@/components/site/AppDownload";
 import { RankingHypados } from "@/components/site/RankingHypados";
 import { Footer } from "@/components/site/Footer";
 import { getRankingEstablishments } from "@/lib/db/ranking";
@@ -54,6 +55,7 @@ export default async function SitePage({
           <Categories />
           <Benefits />
           <HowItWorks />
+          <AppDownload />
           <RankingHypados establishments={ranking} />
         </main>
         <Footer />
