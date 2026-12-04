@@ -43,7 +43,13 @@ export default async function SitePage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const ranking = (await getRankingEstablishments()).map(toRankingEstablishment);
+  // Banco fora do ar não derruba a landing: o ranking só fica vazio.
+  const ranking = await getRankingEstablishments()
+    .then((rows) => rows.map(toRankingEstablishment))
+    .catch((e: unknown) => {
+      console.error("[landing] ranking indisponível", e instanceof Error ? e.message.slice(0, 200) : e);
+      return [];
+    });
   const cities = uniqueSorted(ranking.map((e) => e.city));
 
   return (
