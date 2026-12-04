@@ -7,9 +7,10 @@ import { PAY_LOGOS } from "@/lib/data/app";
 import { useApp } from "../context";
 import { SpotModal } from "../SpotModal";
 import { ClientLocalePicker } from "../ClientLocalePicker";
+import { AppDownloadSheet } from "../AppDownloadSheet";
 
 export function QrScreen() {
-  const { est, beach, loc, spotFromQr, custName, setCustName, goMenu } = useApp();
+  const { est, beach, loc, spotFromQr, custName, setCustName, goMenu, preview } = useApp();
   const t = useTranslations("app");
 
   // Sem QR (chegou pela landing): abre o modal de escolha do guarda-sol/mesa já
@@ -173,6 +174,7 @@ export function QrScreen() {
       </p>
 
       {spotModal && <SpotModal onClose={() => setSpotModal(false)} />}
+      <AppDownloadSheet fromQr={spotFromQr} preview={preview} />
     </div>
   );
 }

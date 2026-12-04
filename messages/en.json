@@ -1373,6 +1373,14 @@
     "chooseSpotTitle": "Where are you?",
     "spotNotListed": "Not listed? Enter the number:",
     "spotConfirm": "Confirm",
+    "appBanner": {
+      "title": "Order with the Jurandir app",
+      "body": "Faster to order and pay, and you can follow your order until it reaches your table.",
+      "appStore": "Download on the App Store",
+      "googlePlay": "Get it on Google Play",
+      "alreadyHave": "Already have the app? Tap Open in the store.",
+      "continue": "Continue on the website"
+    },
     "noQrHint": "No QR? Choose your spot before ordering.",
     "nameLabel": "Your name",
     "optional": "(optional)",
