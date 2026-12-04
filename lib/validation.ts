@@ -279,13 +279,21 @@ const optional = <T extends z.ZodTypeAny>(inner: T) =>
     .optional()
     .transform((v) => (v?.trim() ? v.trim() : undefined))
     .pipe(inner.optional());
+/** Conta bancária do bar na Tuna (cadastro e troca de conta). */
+const tunaBankSchema = z.object({
+  bankCode: reqStr,
+  agency: reqStr,
+  account: z.string().trim().regex(/^\d+-[\dxX]$/),
+  accountType: z.enum(["C", "S"]),
+});
+const tunaPixKeyType = z.enum(["1", "2", "3", "4", "5", "6"]);
 export const tunaMerchantSchema = z
   .object({
     documentType: z.enum(["CNPJ", "CPF"]),
     document: z.string().transform(onlyDigits),
     name: reqStr,
     fantasyName: reqStr,
-    pixKeyType: z.enum(["1", "2", "3", "4", "5", "6"]),
+    pixKeyType: tunaPixKeyType,
     pixKey: reqStr,
     contact: z.object({ name: reqStr, email: z.string().email(), phone: reqStr }),
     legalRepresentative: z.object({
@@ -293,12 +301,7 @@ export const tunaMerchantSchema = z
       document: digitsStr(11),
       birthday: dateStr,
     }),
-    bank: z.object({
-      bankCode: reqStr,
-      agency: reqStr,
-      account: z.string().trim().regex(/^\d+-[\dxX]$/),
-      accountType: z.enum(["C", "S"]),
-    }),
+    bank: tunaBankSchema,
     address: z.object({
       street: reqStr,
       number: reqStr,
@@ -330,6 +333,14 @@ export const tunaMerchantSchema = z
   });
 export type TunaMerchantForm = z.infer<typeof tunaMerchantSchema>;
 export type TunaMerchantFormInput = z.input<typeof tunaMerchantSchema>;
+
+/** Troca da conta de recebimento na Tuna (mesmo merchant). Pede a senha do dono. */
+export const tunaBankChangeSchema = z.object({
+  bank: tunaBankSchema,
+  pix: z.object({ pixKeyType: tunaPixKeyType, pixKey: reqStr }).optional(),
+  password: z.string().min(1),
+});
+export type TunaBankChange = z.infer<typeof tunaBankChangeSchema>;
 
 export const waiterUpsertSchema = z.object({
   id: z.string().optional(),

@@ -8,6 +8,7 @@ import type { RouteKey } from "@/lib/payments/capabilities";
 import type { TunaMerchantFormInput } from "@/lib/validation";
 import { usePanel, type PanelTuna } from "../context";
 import { F, MiniDd, formatDoc, formatPhone, onlyDigits } from "./PaymentFormKit";
+import { TunaBankChange } from "./TunaBankChange";
 
 // Tuna no painel do bar: card em "Conexões" (status Pix / cartão e carteiras +
 // botão de cadastro) e o modal do cadastro (Merchant/Register), no visual do
@@ -111,6 +112,7 @@ export function TunaConnection() {
           </button>
         </>
       )}
+      {tuna.registered && !canRegister && <TunaBankChange toast={toast} />}
       {open && <TunaModal onClose={() => setOpen(false)} onDone={registerTuna} toast={toast} />}
     </div>
   );

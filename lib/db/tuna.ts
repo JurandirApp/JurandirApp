@@ -1,8 +1,17 @@
 import type { PaymentEnv, PaymentProvider, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getTunaMode, getTunaCardsEnabled } from "@/lib/db/settings";
-import { tunaMerchantSchema } from "@/lib/validation";
-import { registerTunaMerchant, TunaError, ensureTunaMode, tunaReadinessContext } from "@/lib/payments/tuna";
+import { tunaBankChangeSchema, tunaMerchantSchema } from "@/lib/validation";
+import { verifyPassword } from "@/lib/auth/password";
+import {
+  registerTunaMerchant,
+  TunaError,
+  ensureTunaMode,
+  tunaReadinessContext,
+  changeTunaMerchantBank,
+  getTunaMerchant,
+  maskTunaBank,
+} from "@/lib/payments/tuna";
 import { isDefiniteGatewayFailure } from "@/lib/payments/gateway-errors";
 import { tunaErrorSummary } from "@/lib/payments/tuna-webhook";
 import { ROUTE_FALLBACK, ROUTE_KEYS, type RouteKey } from "@/lib/payments/capabilities";
@@ -93,6 +102,64 @@ export async function registerEstablishmentInTuna(
         .catch(() => {});
       return { ok: false, error: tunaClientMessage(e) };
     }
+    return { ok: false, error: "tryLater" };
+  }
+}
+
+const liveStatus = (s: string | null) => s === "analysis" || s === "active";
+
+/** Cadastro do bar válido no modo atual da Tuna → externalId; senão null. */
+async function registeredExternalId(establishmentId: string, mode: PaymentEnv): Promise<string | null> {
+  const est = await prisma.establishment.findUnique({
+    where: { id: establishmentId },
+    select: { tunaMerchantExternalId: true, tunaMerchantEnv: true, tunaPixStatus: true, tunaCardStatus: true },
+  });
+  if (!est?.tunaMerchantExternalId || est.tunaMerchantEnv !== mode) return null;
+  if (!liveStatus(est.tunaPixStatus) && !liveStatus(est.tunaCardStatus)) return null;
+  return est.tunaMerchantExternalId;
+}
+
+/** Conta de recebimento atual na Tuna, mascarada. null = sem cadastro ou Tuna fora. */
+export async function getEstablishmentTunaBank(establishmentId: string): Promise<ReturnType<typeof maskTunaBank>> {
+  try {
+    const mode = await ensureTunaMode();
+    const externalId = await registeredExternalId(establishmentId, mode);
+    if (!externalId) return null;
+    const merchant = await getTunaMerchant(externalId);
+    return merchant ? maskTunaBank(merchant) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Troca a conta de recebimento (e a chave Pix, se vier) no MESMO merchant da
+ *  Tuna. Pede a senha do dono. A Tuna analisa (até 48h). Nunca loga a conta. */
+export async function changeEstablishmentTunaBank(
+  establishmentId: string,
+  userId: string,
+  input: unknown,
+): Promise<{ ok: boolean; error?: string }> {
+  const parsed = tunaBankChangeSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "invalid" };
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, establishmentId: true } });
+  if (!user || user.establishmentId !== establishmentId || !(await verifyPassword(parsed.data.password, user.passwordHash))) {
+    return { ok: false, error: "wrongPassword" };
+  }
+  let mode: PaymentEnv;
+  try {
+    mode = await ensureTunaMode();
+  } catch {
+    return { ok: false, error: "tryLater" };
+  }
+  const externalId = await registeredExternalId(establishmentId, mode);
+  if (!externalId) return { ok: false, error: "notRegistered" };
+  try {
+    await changeTunaMerchantBank(externalId, { bank: parsed.data.bank, pix: parsed.data.pix });
+    console.log("[tuna/bank-change] enviada", JSON.stringify({ establishmentId, pix: Boolean(parsed.data.pix) }));
+    return { ok: true };
+  } catch (e) {
+    console.warn("[tuna/bank-change] falha", JSON.stringify({ establishmentId, error: tunaErrorSummary(e) }));
+    if (isDefiniteGatewayFailure(e)) return { ok: false, error: tunaClientMessage(e) };
     return { ok: false, error: "tryLater" };
   }
 }

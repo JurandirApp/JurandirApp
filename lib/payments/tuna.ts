@@ -1,5 +1,5 @@
 import type { Establishment } from "@prisma/client";
-import type { TunaMerchantForm } from "@/lib/validation";
+import type { TunaBankChange, TunaMerchantForm } from "@/lib/validation";
 import { PIX_EXPIRES_MIN, round2 } from "@/lib/domain/pricing";
 import type {
   CardPaymentResult,
@@ -783,4 +783,102 @@ export async function registerTunaMerchant(
   const r = await tunaPost<unknown>("engine", "/api/Merchant/Register", body);
   const id = pickCi(r, "merchantId");
   return { merchantId: typeof id === "number" ? String(id) : str(id) };
+}
+
+// ---- Troca da conta bancária (mesmo merchant) ---------------------------------
+// A Tuna não tem rota própria pra trocar banco: reenviar o Merchant/Register com
+// o MESMO externalId atualiza o cadastro ("Merchant update pending aproval") e a
+// conta nova substitui a anterior no mesmo merchant (homologação, 2026-12-03).
+
+type Obj = Record<string, unknown>;
+const obj = (v: unknown): Obj => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : {});
+
+/** Cadastro atual do bar na Tuna (Merchant/GetMerchant). Nunca logar o retorno. */
+export async function getTunaMerchant(externalId: string): Promise<Obj | null> {
+  await ensureTunaMode();
+  const r = await tunaPost<unknown>("engine", "/api/Merchant/GetMerchant", { merchantID: externalId });
+  const m = obj(pickCi(r, "merchant"));
+  return Object.keys(m).length ? m : null;
+}
+
+/** Corpo do Register que troca só a conta (e a chave Pix, se vier). Copia do
+ *  cadastro atual o que a Tuna aceita de volta — inclusive a condição comercial,
+ *  que não muda — e descarta os campos só de leitura. */
+export function buildTunaBankChangeBody(
+  merchant: Obj,
+  change: Pick<TunaBankChange, "bank" | "pix">,
+  bankExternalId: string,
+) {
+  const contact = obj(merchant.contact);
+  const extra: Obj = {};
+  for (const k of ["birthday", "motherName", "occupation"]) if (merchant[k] != null) extra[k] = merchant[k];
+  return {
+    externalId: str(merchant.externalId),
+    document: str(merchant.document),
+    documentType: str(merchant.documentType),
+    name: str(merchant.name),
+    fantasyName: str(merchant.fantasyName),
+    countryId: typeof merchant.countryId === "number" ? merchant.countryId : 1,
+    mccCode: str(merchant.mccCode),
+    condition: str(merchant.condition),
+    stateFiscalDocument: str(merchant.stateFiscalDocument) || "ISENTO",
+    acceptedContract: true,
+    pixKeyType: change.pix?.pixKeyType ?? str(merchant.pixKeyType),
+    pixKey: change.pix?.pixKey ?? str(merchant.pixKey),
+    contact: {
+      name: str(contact.name),
+      email: str(contact.email),
+      phone: str(contact.phone),
+      cellPhone: str(contact.cellPhone) || str(contact.phone),
+    },
+    legalRepresentative: merchant.legalRepresentative,
+    bankAccounts: [
+      {
+        externalId: bankExternalId,
+        document: str(merchant.document),
+        documentType: str(merchant.documentType),
+        accountType: change.bank.accountType,
+        bankCode: change.bank.bankCode,
+        agency: change.bank.agency,
+        number: change.bank.account,
+      },
+    ],
+    address: { ...obj(merchant.address), phone: str(contact.phone) },
+    ...extra,
+  };
+}
+
+const tail = (v: string, n: number): string => (v ? `•••${v.slice(-n)}` : "");
+
+/** Conta atual pra mostrar ao dono: banco, agência e só o final da conta/Pix. */
+export function maskTunaBank(merchant: Obj): {
+  bankCode: string;
+  agency: string;
+  account: string;
+  accountType: string;
+  pixKeyType: string;
+  pixKey: string;
+} | null {
+  const list = Array.isArray(merchant.bankAccounts) ? merchant.bankAccounts : [];
+  const b = obj(list[list.length - 1]);
+  if (!Object.keys(b).length) return null;
+  return {
+    bankCode: str(b.bankCode),
+    agency: str(b.agency),
+    account: tail(str(b.number), 5),
+    accountType: str(b.accountType),
+    pixKeyType: str(merchant.pixKeyType),
+    pixKey: tail(str(merchant.pixKey), 4),
+  };
+}
+
+/** Envia a troca de conta. Erro de validação da Tuna → TunaError. */
+export async function changeTunaMerchantBank(
+  externalId: string,
+  change: Pick<TunaBankChange, "bank" | "pix">,
+): Promise<void> {
+  const merchant = await getTunaMerchant(externalId);
+  if (!merchant) throw new Error("tuna merchant not found");
+  const bankExternalId = `${externalId}_b${Date.now().toString(36)}`;
+  await tunaPost<unknown>("engine", "/api/Merchant/Register", buildTunaBankChangeBody(merchant, change, bankExternalId));
 }

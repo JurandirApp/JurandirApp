@@ -30,7 +30,12 @@ import { toPanelMenuItem, toPanelOrder, toPanelPrintJob } from "@/lib/panel/adap
 import { cloudinaryConfigured, signUpload, type SignedUpload } from "@/lib/cloudinary";
 import { getOAuthUrl, signState, probePixReady } from "@/lib/payments/mercadopago";
 import { createPagarmeRecipient, getPagarmeKycLink, PagarmeError } from "@/lib/payments/pagarme";
-import { registerEstablishmentInTuna, getEstablishmentTunaStatus } from "@/lib/db/tuna";
+import {
+  registerEstablishmentInTuna,
+  getEstablishmentTunaStatus,
+  getEstablishmentTunaBank,
+  changeEstablishmentTunaBank,
+} from "@/lib/db/tuna";
 import { createSubaccount } from "@/lib/payments/asaas";
 import { getConnectUrl as getPagbankConnectUrl, signConnectState, ensurePagbankMode } from "@/lib/payments/pagbank";
 import {
@@ -284,6 +289,18 @@ export async function registerTunaMerchantAction(
   const r = await registerEstablishmentInTuna(s.establishmentId!, form);
   if (r.ok) revalidatePath("/painel");
   return r;
+}
+
+/** Conta de recebimento atual na Tuna (mascarada); null = sem cadastro/Tuna fora. */
+export async function getTunaBankAction() {
+  const s = await requireEst();
+  return getEstablishmentTunaBank(s.establishmentId!);
+}
+
+/** Troca a conta de recebimento na Tuna (mesmo cadastro). Pede a senha do dono. */
+export async function changeTunaBankAction(input: unknown): Promise<{ ok: boolean; error?: string }> {
+  const s = await requireEst();
+  return changeEstablishmentTunaBank(s.establishmentId!, s.sub, input);
 }
 
 /** Gera o link/QR do webapp hospedado do Pagar.me pra o dono completar conta
