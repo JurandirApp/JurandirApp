@@ -23,10 +23,12 @@ export function StoreBadges({ className = "", tone = "dark" }: { className?: str
   );
   const order: ("ios" | "android")[] = first === "android" ? ["android", "ios"] : ["ios", "android"];
 
+  // Mesmo estilo dos cards do site: pílula branca, borda escura e sombra
+  // deslocada (no rodapé escuro a sombra é coral). Ícone num círculo amarelo.
   const cls =
     tone === "dark"
-      ? "bg-ink text-white hover:bg-ink/90"
-      : "bg-white text-ink hover:bg-white/90";
+      ? "border-ink shadow-[4px_4px_0_#141821] hover:shadow-[6px_6px_0_#141821]"
+      : "border-white shadow-[4px_4px_0_#FF6B4A] hover:shadow-[6px_6px_0_#FF6B4A]";
 
   const badge = (p: "ios" | "android") => {
     const ios = p === "ios";
@@ -36,18 +38,24 @@ export function StoreBadges({ className = "", tone = "dark" }: { className?: str
         href={ios ? APP_STORE_URL : PLAY_STORE_URL}
         target="_blank"
         rel="noopener"
-        className={`inline-flex items-center gap-2.5 rounded-xl px-4 py-2 no-underline transition-colors ${cls}`}
+        className={`group inline-flex items-center gap-3 rounded-full border-2 bg-white py-1.5 pl-1.5 pr-5 text-ink no-underline transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 active:shadow-none ${cls}`}
       >
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-          <path d={ios ? APPLE : PLAY} />
-        </svg>
-        <span className="flex flex-col text-left leading-tight">
-          <span className="text-[10px] font-medium opacity-80">{t(ios ? "appStoreSmall" : "googlePlaySmall")}</span>
-          <span className="text-[17px] font-bold tracking-[-0.01em]">{ios ? "App Store" : "Google Play"}</span>
+        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-sun transition-transform duration-150 group-hover:rotate-[-8deg]">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" className={ios ? "" : "ml-0.5"}>
+            <path d={ios ? APPLE : PLAY} />
+          </svg>
+        </span>
+        <span className="flex flex-col text-left leading-none">
+          <span className="text-[10px] font-semibold uppercase tracking-[.08em] text-ink/55">
+            {t(ios ? "appStoreSmall" : "googlePlaySmall")}
+          </span>
+          <span className="mt-1 font-display text-[17px] font-extrabold tracking-[-0.01em]">
+            {ios ? "App Store" : "Google Play"}
+          </span>
         </span>
       </a>
     );
   };
 
-  return <div className={`flex flex-wrap gap-3 ${className}`}>{order.map(badge)}</div>;
+  return <div className={`flex flex-wrap gap-4 ${className}`}>{order.map(badge)}</div>;
 }
