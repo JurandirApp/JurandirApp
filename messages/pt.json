@@ -1381,6 +1381,9 @@
       "alreadyHave": "Já tem o app? Na loja, toque em Abrir.",
       "continue": "Continuar no site"
     },
+    "pickupNote": "Ao selecionar esta opção, você precisa usar o QR code gerado na compra para validar com o bar/garçom a entrega do seu pedido.",
+    "pickupTitle": "QR de retirada",
+    "pickupHint": "Mostre este QR no balcão para o bar ou o garçom confirmar a entrega do seu pedido.",
     "noQrHint": "Sem QR? Escolha seu lugar antes de pedir.",
     "nameLabel": "Seu nome",
     "optional": "(opcional)",

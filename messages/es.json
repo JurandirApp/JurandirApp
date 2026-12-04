@@ -1408,6 +1408,9 @@
       "alreadyHave": "¿Ya tienes la app? En la tienda, toca Abrir.",
       "continue": "Seguir en el sitio"
     },
+    "pickupNote": "Al elegir esta opción, necesitas usar el código QR generado en la compra para validar con el bar/mesero la entrega de tu pedido.",
+    "pickupTitle": "QR de retiro",
+    "pickupHint": "Muestra este QR en la barra para que el bar o el mesero confirme la entrega de tu pedido.",
     "noQrHint": "¿Sin QR? Elige tu lugar antes de pedir.",
     "nameLabel": "Tu nombre",
     "optional": "(opcional)",

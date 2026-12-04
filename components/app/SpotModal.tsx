@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import { useApp } from "./context";
+import { PICKUP_SPOT, isPickupSpot } from "@/lib/domain/pickup-spot";
 
 /** Escolha do guarda-sol/mesa quando o cliente chega pela landing (sem QR).
  *  Lista os spots cadastrados pelo estabelecimento + um fallback para digitar o
@@ -54,6 +55,26 @@ export function SpotModal({
         <p className="m-0 mb-4 text-[13px] text-ink/50">
           {beach ? t("chooseSpotBeach") : t("chooseSpotTable")}
         </p>
+
+        {/* Pista/Bar: retirada no balcão com o QR do pedido (só em bar, não praia). */}
+        {!beach && (
+          <button
+            type="button"
+            onClick={() => pick(PICKUP_SPOT)}
+            className="mb-2 flex w-full flex-col items-start gap-1 rounded-2xl border-2 px-4 py-3 text-left"
+            style={{
+              borderColor: isPickupSpot(loc) ? "#FF6B4A" : "rgba(20,24,33,.1)",
+              background: isPickupSpot(loc) ? "#fff5f2" : "#fff",
+            }}
+          >
+            <span className="flex w-full items-center gap-2.5 text-[15px] font-semibold">
+              <Icon name="nightlife" size={18} style={{ color: "#FF6B4A" }} />
+              <span className="flex-1">{PICKUP_SPOT}</span>
+              {isPickupSpot(loc) && <Icon name="check_circle" size={18} className="text-coral-emph" />}
+            </span>
+            <span className="text-[12px] leading-snug text-ink/55">{t("pickupNote")}</span>
+          </button>
+        )}
 
         {spots.length > 0 && (
           <div className="flex flex-col gap-2">

@@ -95,6 +95,16 @@ describe("toClientOrder", () => {
     const sem = toClientOrder({ ...base, ...pay } as never);
     expect(sem).not.toHaveProperty("estSlug");
   });
+  it("pickupQr: só em pedido Pista/Bar já pago (QR de retirada)", () => {
+    process.env.AUTH_SECRET = "segredo-de-teste";
+    const pay = { payment: { method: "CREDIT", installments: 1 }, splitShares: [] };
+    const pista = toClientOrder({ ...base, ...pay, locationLabel: "Pista/Bar" } as never);
+    expect(pista.pickupQr).toMatch(/^JURRET1\.o1\./);
+    const mesa = toClientOrder({ ...base, ...pay, locationLabel: "Mesa 3" } as never);
+    expect(mesa).not.toHaveProperty("pickupQr");
+    const naoPago = toClientOrder({ ...base, ...pay, status: "AWAITING_PAYMENT", locationLabel: "Pista/Bar" } as never);
+    expect(naoPago).not.toHaveProperty("pickupQr");
+  });
   it("code4 fica indefinido quando o Módulo do Garçom está desligado", () => {
     const o = toClientOrder({
       ...base, establishment: { waiterModuleEnabled: false },

@@ -6,6 +6,7 @@ import { listQrSpots } from "@/lib/db/qr";
 import { tunaPublicReadiness } from "@/lib/payments/tuna-public";
 import { isKitchenCategory, kitchenConfigOf, kitchenPublicFields } from "@/lib/domain/kitchen";
 import { labelLocale } from "@/lib/domain/schedule";
+import { BEACH_TYPES } from "@/lib/data/admin";
 
 // Consultas ao Neon a cada request.
 export const dynamic = "force-dynamic";
@@ -63,6 +64,8 @@ export async function GET(
         .filter((m) => m.active)
         .map((m) => ({ ...toAppMenuItem(m), kitchen: isKitchenCategory(kitchen, m.category) })),
       spots: spots.map((s) => s.label),
+      // Opção "Pista/Bar" (retirada no balcão com QR) — só em bar, não praia.
+      pickupSpot: !BEACH_TYPES.includes(est.type),
       popularNames,
     },
     { headers: { ...CORS, ...PUBLIC_READ_CACHE } },

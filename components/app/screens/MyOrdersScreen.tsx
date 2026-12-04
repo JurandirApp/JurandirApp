@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
+import { PickupQrCard } from "../PickupQrCard";
 import { money, padId } from "@/lib/panel/helpers";
 import { paidAmount, paidCount } from "@/lib/app/helpers";
 import { useApp } from "../context";
@@ -170,6 +171,7 @@ export function MyOrdersScreen() {
                 </div>
               )}
 
+              {o.pickupQr && o.status === "producao" && <PickupQrCard qr={o.pickupQr} />}
               {o.status === "producao" && (
                 <p className="m-0 mt-2 flex items-center gap-1 text-xs text-[#d97706]">
                   <Icon name="schedule" size={13} />

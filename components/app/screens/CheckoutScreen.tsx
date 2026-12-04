@@ -11,6 +11,7 @@ import { SplitEditor } from "../SplitEditor";
 import { useApp } from "../context";
 import { WalletButtons } from "../WalletButtons";
 import { SpotModal } from "../SpotModal";
+import { isPickupSpot } from "@/lib/domain/pickup-spot";
 import { ClosedConfirmModal, ClosedNotice } from "../ClosedNotice";
 import { WALLET_TOAST_MS } from "@/lib/app/wallet-outcome";
 
@@ -158,6 +159,12 @@ export function CheckoutScreen() {
             {loc || (beach ? t("chooseSpotBeach") : t("chooseSpotTable"))}
             <Icon name="expand_more" size={14} className="text-ink/40" />
           </button>
+        )}
+        {isPickupSpot(loc) && (
+          <p className="m-0 mb-2 flex items-start gap-1.5 rounded-xl bg-[#fff5f2] px-3 py-2 text-[12px] leading-snug text-ink/70">
+            <Icon name="qr_code_2" size={14} className="mt-px flex-none text-coral-emph" />
+            {t("pickupNote")}
+          </p>
         )}
         {lines.map(({ c, m }) => (
           <div key={c.id} className="flex items-center gap-2 py-1.5 text-sm">

@@ -1,6 +1,7 @@
 import type { PaymentMethod } from "@prisma/client";
 import { isPixExpired, round2 } from "@/lib/domain/pricing";
 import { deliveryCode } from "@/lib/domain/delivery";
+import { isPickupSpot, pickupToken } from "@/lib/domain/pickup";
 import { openStatus } from "@/lib/domain/schedule";
 import { optionLabels } from "@/lib/print/escpos";
 import type { AppEstablishment, PayId } from "@/lib/data/app";
@@ -153,6 +154,7 @@ const STATUS: Record<string, ClientOrder["status"]> = {
 type DbOrder = {
   id: string; number: number; code: string; status: string; customerName: string | null; note: string | null;
   customerPhone: string | null;
+  locationLabel?: string | null;
   establishment?: { waiterModuleEnabled: boolean; slug?: string } | null;
   createdAt: Date; subtotal: unknown; platformFee: unknown; serviceFee: unknown;
   items: {
@@ -206,6 +208,8 @@ export function toClientOrder(o: DbOrder): ClientOrder {
     code4: o.establishment?.waiterModuleEnabled
       ? deliveryCode(o.customerPhone, String(o.number).slice(-4).padStart(4, "0"))
       : undefined,
+    // "Pista/Bar": QR de retirada que o bar/garçom lê para entregar (só pago).
+    ...(isPickupSpot(o.locationLabel) && o.status !== "AWAITING_PAYMENT" ? { pickupQr: pickupToken(o.id) } : {}),
     // Slug do bar: o app usa pra remontar o carrinho e retomar o pagamento.
     ...(o.establishment?.slug ? { estSlug: o.establishment.slug } : {}),
     ts: o.createdAt.getTime(),

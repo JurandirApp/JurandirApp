@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
+import { PickupQrCard } from "../PickupQrCard";
 import { money } from "@/lib/panel/helpers";
 import { paidAmount, type ClientOrder } from "@/lib/app/helpers";
 import { useApp } from "../context";
@@ -76,6 +77,8 @@ export function DoneScreen() {
         {title}
       </h1>
       <p className="m-0 mt-1 text-ink/60">{sub}</p>
+
+      {L.pickupQr && L.status === "producao" && <PickupQrCard qr={L.pickupQr} />}
 
       <div
         className="mt-6 rounded-2xl bg-white p-5 text-left"

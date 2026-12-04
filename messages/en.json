@@ -1381,6 +1381,9 @@
       "alreadyHave": "Already have the app? Tap Open in the store.",
       "continue": "Continue on the website"
     },
+    "pickupNote": "If you choose this option, you'll need the QR code generated with your purchase to confirm pickup of your order with the bar/waiter.",
+    "pickupTitle": "Pickup QR",
+    "pickupHint": "Show this QR at the counter so the bar or waiter can confirm your order was handed over.",
     "noQrHint": "No QR? Choose your spot before ordering.",
     "nameLabel": "Your name",
     "optional": "(optional)",

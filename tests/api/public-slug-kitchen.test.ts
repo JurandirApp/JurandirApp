@@ -65,3 +65,12 @@ describe("GET /api/public/{slug} — cozinha", () => {
     expect(en.est.kitchenNextOpenLabel).toMatch(/^Kitchen opens .* at 03:00$/);
   });
 });
+
+describe("GET /api/public/{slug} — Pista/Bar", () => {
+  it("bar comum oferece a retirada Pista/Bar; praia não", async () => {
+    m.getEst.mockResolvedValue({ ...EST, type: "Bar", kitchenHours: null, kitchenCategories: [] });
+    expect((await call()).pickupSpot).toBe(true);
+    m.getEst.mockResolvedValue({ ...EST, type: "Quiosque", kitchenHours: null, kitchenCategories: [] });
+    expect((await call()).pickupSpot).toBe(false);
+  });
+});
