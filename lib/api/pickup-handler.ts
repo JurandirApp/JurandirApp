@@ -37,7 +37,7 @@ export async function handlePickup(
   if (body.confirm === true) {
     const r = await confirmPickup(who.establishmentId, who.actorUserId, qr);
     if (r.ok) return json({ ok: true });
-    const { ok: _ok, ...err } = r;
+    const err = r.error === "alreadyDelivered" ? { error: r.error, deliveredAt: r.deliveredAt } : { error: r.error };
     return json(err, STATUS[r.error] ?? 400);
   }
   const r = await lookupPickup(who.establishmentId, qr);
