@@ -64,6 +64,10 @@ export async function POST(req: Request): Promise<Response> {
     if (e instanceof OrderError && e.code.startsWith("split_")) {
       return Response.json({ error: e.code }, { status: 422, headers: CORS });
     }
+    // Item que não bate com o cardápio do bar (inventado, pausado, preço adulterado não importa: o preço é do cardápio).
+    if (e instanceof OrderError && e.code === "itemUnavailable") {
+      return Response.json({ error: "itemUnavailable" }, { status: 409, headers: CORS });
+    }
     if (e instanceof KitchenClosedError) {
       return Response.json({ error: "kitchenClosed" }, { status: 409, headers: CORS });
     }

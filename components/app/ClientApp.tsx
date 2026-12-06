@@ -466,7 +466,7 @@ export function ClientApp({
       if (!where) return; // o checkout pede o lugar antes de chegar aqui
       const items = cart.flatMap((c) => {
         const m = menu.find((x) => x.id === c.id);
-        return m ? [{ name: m.name, qty: c.qty, unitPrice: m.price }] : [];
+        return m ? [{ menuItemId: m.dbId, name: m.name, qty: c.qty, unitPrice: m.price }] : [];
       });
       // Cartão com gateway Tuna → formulário próprio (TunaCardModal); o pedido
       // só é criado quando o cliente envia o cartão.
@@ -524,6 +524,8 @@ export function ClientApp({
                 ? t("kitchenClosedOrder")
                 : r.error === "previewMode"
                   ? t("previewPayDisabled")
+                  : r.error === "itemUnavailable"
+                    ? t("itemUnavailable")
                   : r.error && SPLIT_ERRORS.has(r.error)
                     ? t(`split.err.${r.error.slice("split_".length)}`)
                     : t("orderError"),
@@ -571,7 +573,7 @@ export function ClientApp({
       if (previewBlocked()) return;
       const items = cart.flatMap((c) => {
         const m = menu.find((x) => x.id === c.id);
-        return m ? [{ name: m.name, qty: c.qty, unitPrice: m.price }] : [];
+        return m ? [{ menuItemId: m.dbId, name: m.name, qty: c.qty, unitPrice: m.price }] : [];
       });
       const input: OrderCreateInput = {
         establishmentId: est.id,
@@ -593,7 +595,7 @@ export function ClientApp({
       if (previewBlocked()) return null;
       const items = cart.flatMap((c) => {
         const m = menu.find((x) => x.id === c.id);
-        return m ? [{ name: m.name, qty: c.qty, unitPrice: m.price }] : [];
+        return m ? [{ menuItemId: m.dbId, name: m.name, qty: c.qty, unitPrice: m.price }] : [];
       });
       if (!items.length) return null;
       const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);

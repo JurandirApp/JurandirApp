@@ -13,6 +13,7 @@ import { getProvider, resolveGateway, type PixCharge } from "@/lib/payments";
 import { enqueuePrintJob } from "./print";
 import { allSharesCharged } from "@/lib/app/split";
 import { createHash, randomBytes } from "node:crypto";
+import { priceItemsFromMenu } from "./order-pricing";
 import { newShareCode, planSplit } from "../domain/split-plan";
 import { OrderError } from "@/lib/domain/order-errors";
 
@@ -40,7 +41,9 @@ export async function createOrder(input: OrderCreateInput) {
   // Cozinha fechada também NÃO bloqueia mais (mesma regra do bar fechado): o
   // cliente vê um aviso bem claro e confirma antes de pagar.
 
-  const subtotal = data.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  // Preço/nome de cada item saem do CARDÁPIO (nunca do que o cliente mandou).
+  const items = await priceItemsFromMenu(est.id, data.items);
+  const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   const { platformFee, serviceFee, total } = computeTotals(
     subtotal,
     est.platformFeePct,
@@ -59,7 +62,7 @@ export async function createOrder(input: OrderCreateInput) {
         mode: flexMode,
         total,
         subtotal,
-        items: data.items.map((i) => ({ qty: i.qty, unitPrice: i.unitPrice })),
+        items: items.map((i) => ({ qty: i.qty, unitPrice: i.unitPrice })),
         shares: payment.shares,
       });
       if (!plan.ok) throw new OrderError(`split_${plan.error}`);
@@ -165,14 +168,14 @@ export async function createOrder(input: OrderCreateInput) {
       serviceFee,
       total,
       items: {
-        create: data.items.map((i) => ({
-          menuItemId: i.menuItemId ?? null,
+        create: items.map((i) => ({
+          menuItemId: i.menuItemId,
           name: i.name,
           qty: i.qty,
           unitPrice: i.unitPrice,
           // Snapshot dos adicionais escolhidos (o unitPrice já embute o preço deles).
           options:
-            i.options && i.options.length > 0
+            i.options.length > 0
               ? (i.options as Prisma.InputJsonValue)
               : Prisma.JsonNull,
         })),

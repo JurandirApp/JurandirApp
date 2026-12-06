@@ -1484,6 +1484,7 @@
     "kitchenClosedOrder": "Heads up: the kitchen is closed — this item may not be prepared right now.",
     "kitchenClosedInCart": "Kitchen closed — may not be prepared right now.",
     "languageTitle": "Language",
+    "itemUnavailable": "An item in your cart changed or is no longer available. Refresh the page and try again.",
     "orderError": "Could not send the order.",
     "payError": "Could not process the payment.",
     "walletCreditOnly": "Credit only",

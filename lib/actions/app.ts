@@ -79,6 +79,8 @@ export async function createOrderAction(
   } catch (e) {
     // "closed" = bar fechado agora (o site mostra o aviso).
     if (isClosedError(e)) return { ok: false, error: "closed" };
+    // Item que não bate com o cardápio (mudou/pausou) — o site pede pra atualizar.
+    if (e instanceof OrderError && e.code === "itemUnavailable") return { ok: false, error: e.code };
     // Divisão inválida (soma/mínimo/itens) — o site mostra a regra.
     if (e instanceof OrderError && e.code.startsWith("split_")) return { ok: false, error: e.code };
     return { ok: false, error: e instanceof KitchenClosedError ? e.code : "failed" };

@@ -1484,6 +1484,7 @@
     "kitchenClosedOrder": "Atenção: a cozinha está fechada — este item pode não ser preparado agora.",
     "kitchenClosedInCart": "Cozinha fechada — pode não ser preparado agora.",
     "languageTitle": "Idioma",
+    "itemUnavailable": "Um item do seu carrinho mudou ou não está mais disponível. Atualize a página e tente de novo.",
     "orderError": "Não foi possível enviar o pedido.",
     "payError": "Não foi possível processar o pagamento.",
     "walletCreditOnly": "Somente crédito",

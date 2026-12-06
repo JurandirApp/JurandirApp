@@ -3,6 +3,8 @@
  *  Fica fora de lib/db/orders pra rotas/testes não dependerem do módulo do banco. */
 export type OrderErrorCode =
   | "closed"
+  // Item/adicional que não bate com o cardápio do bar (inventado, pausado, de outro bar).
+  | "itemUnavailable"
   // Conta dividida flexível: plano de partes inválido (ver lib/domain/split-plan.ts).
   | "split_count"
   | "split_sum"

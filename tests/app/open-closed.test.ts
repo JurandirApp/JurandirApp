@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const m = vi.hoisted(() => ({ estFind: vi.fn(), orderFind: vi.fn() }));
+// Preço pelo cardápio tem teste próprio (order-pricing / order-create-pricing);
+// aqui o foco é outro, então os itens passam como vieram.
+vi.mock("@/lib/db/order-pricing", () => ({
+  priceItemsFromMenu: async (_est: string, items: { menuItemId?: string; options?: unknown[] }[]) =>
+    items.map((i) => ({ ...i, menuItemId: i.menuItemId ?? null, options: i.options ?? [] })),
+}));
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     establishment: { findUnique: m.estFind },
