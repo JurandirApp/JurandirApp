@@ -23,6 +23,16 @@ export function listMenu(establishmentId: string) {
   });
 }
 
+/** Nome/categoria dos itens ATIVOS dos bares informados — só o necessário pra
+ *  calcular as categorias da Home (lib/domain/menu-kinds). Uma consulta só. */
+export function listActiveMenuForKinds(establishmentIds: string[]) {
+  if (establishmentIds.length === 0) return Promise.resolve([]);
+  return prisma.menuItem.findMany({
+    where: { active: true, establishmentId: { in: establishmentIds } },
+    select: { establishmentId: true, name: true, category: true, subcategory: true },
+  });
+}
+
 /** Itens com desconto real (oldPrice > price) de bares ativos — alimenta a
  *  seção "Ofertas do dia" da Home do app. Cada item traz slug/nome do bar.
  *  Ordena pelo maior desconto; vazio se ninguém tem promoção no momento. */
