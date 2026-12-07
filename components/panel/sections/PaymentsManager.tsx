@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import type { PagarmeRecipientForm } from "@/lib/validation";
-import { gatewayImplements, type RouteKey } from "@/lib/payments/capabilities";
+import { WALLET_DEBIT_OFF, gatewayImplements, type RouteKey } from "@/lib/payments/capabilities";
 import { usePanel } from "../context";
 import { F, MiniDd, formatDoc, formatPhone, maskDoc, onlyDigits } from "./PaymentFormKit";
 import { TunaConnection, tunaRouteNoteKey } from "./TunaConnection";
@@ -20,12 +20,15 @@ const GATEWAYS = [
   { id: "TUNA", label: "Tuna" },
 ] as const;
 
-const METHODS: { key: RouteKey; icon: string }[] = [
+// `walletDebit`: débito NA carteira — só mostra quem faz (hoje a Tuna) + "Só crédito".
+const METHODS: { key: RouteKey; icon: string; walletDebit?: boolean }[] = [
   { key: "pix", icon: "qr_code_2" },
   { key: "credit", icon: "credit_card" },
   { key: "debit", icon: "account_balance_wallet" },
   { key: "applePay", icon: "phone_iphone" },
+  { key: "applePayDebit", icon: "phone_iphone", walletDebit: true },
   { key: "googlePay", icon: "contactless" },
+  { key: "googlePayDebit", icon: "contactless", walletDebit: true },
 ];
 
 export function PaymentsManager() {
@@ -74,8 +77,18 @@ export function PaymentsManager() {
               <Icon name={m.icon} size={14} className="text-ocean-700" />
               {t(`method_${m.key}`)}
             </p>
+            {m.walletDebit && <p className="m-0 mb-1.5 text-[10px] text-ink/40">{t("walletDebitHint")}</p>}
             <div className="grid grid-cols-2 gap-2">
-              {gateways.map((g) => {
+              {m.walletDebit && (
+                <GatewayCell
+                  label={t("walletDebitOff")}
+                  note={t("walletDebitOffNote")}
+                  selected={!routing[m.key]}
+                  disabled={false}
+                  onClick={() => setGateway(m.key, WALLET_DEBIT_OFF)}
+                />
+              )}
+              {gateways.filter((g) => !m.walletDebit || gatewayImplements(g.id, m.key)).map((g) => {
                 // Gateway que não implementa o método aparece como "em breve".
                 const impl = gatewayImplements(g.id, m.key, { pagbankDebitEnabled });
                 const ready = isReady(g.id, m.key);

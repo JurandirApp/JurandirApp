@@ -70,8 +70,10 @@ export type AppEstablishment = {
   /** Apple Pay / Google Pay cobráveis (gateway da carteira implementa + bar pronto). */
   applePay: boolean;
   googlePay: boolean;
-  /** Gateway configurado por método (nomes do enum, ex.: "PAGARME"). */
-  gateways: Routing;
+  /** Gateway configurado por método (nomes do enum, ex.: "PAGARME"). Débito na
+   *  carteira só vem quando ligado e cobrável. */
+  gateways: Omit<Routing, "applePayDebit" | "googlePayDebit"> &
+    Partial<Pick<Routing, "applePayDebit" | "googlePayDebit">>;
   whatsapp: string;
   instagram: { url: string; handle: string };
   phone: { tel: string; display: string };

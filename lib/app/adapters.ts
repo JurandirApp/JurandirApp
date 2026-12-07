@@ -36,10 +36,20 @@ const ENUM_TO_APP: Record<string, PayId> = {
 type DbEstPayments = {
   gatewayPix: string; gatewayCredit: string; gatewayDebit: string;
   gatewayApplePay: string; gatewayGooglePay: string;
+  /** Débito na carteira (null = só crédito). Opcional: chamadores antigos/testes. */
+  gatewayApplePayDebit?: string | null; gatewayGooglePayDebit?: string | null;
   pagarmeRecipientId: string | null; asaasWalletId: string | null; appmaxRecipientHash: string | null;
   /** Prontidão da Tuna (`tunaPublicReadiness`) — sem ela, nada da Tuna é cobrável. */
   tuna?: { pixReady: boolean; cardReady: boolean };
 };
+
+function walletDebit(
+  e: DbEstPayments,
+  key: "applePayDebit" | "googlePayDebit",
+  gateway: string | null | undefined,
+): Record<string, string> {
+  return gateway && canCharge(e, key, gateway) ? { [key]: gateway } : {};
+}
 
 /** Pagamento visto pelo app: quais carteiras estão ativas e o gateway de cada
  *  método (o app escolhe a tokenização certa do cartão/carteira por ele). */
@@ -61,6 +71,10 @@ export function toAppPayments(e: DbEstPayments): Pick<
       debit: e.gatewayDebit,
       applePay: e.gatewayApplePay,
       googlePay: e.gatewayGooglePay,
+      // Débito NA carteira: só quando o gateway escolhido pode cobrar (senão o
+      // app mostra a carteira "Somente crédito"). Ausente = sem débito na carteira.
+      ...walletDebit(e, "applePayDebit", e.gatewayApplePayDebit),
+      ...walletDebit(e, "googlePayDebit", e.gatewayGooglePayDebit),
     },
   };
 }

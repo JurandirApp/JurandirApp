@@ -19,12 +19,17 @@ export function resolveGateway(est: Establishment, method: PaymentMethod): Gatew
   return est.gatewayPix; // PIX (e fallback pra USDC)
 }
 
-/** Gateway configurado pra carteira nativa (Apple Pay / Google Pay) — independe do crédito. */
+/** Gateway configurado pra carteira nativa (Apple Pay / Google Pay) — independe do crédito.
+ *  `funding: "debit"` = cliente escolheu DÉBITO na carteira → gateway do débito da
+ *  carteira; sem ele configurado (null), usa o da carteira (comportamento antigo). */
 export function resolveWalletGateway(
-  est: Establishment,
+  est: Pick<Establishment, "gatewayApplePay" | "gatewayGooglePay" | "gatewayApplePayDebit" | "gatewayGooglePayDebit">,
   walletType: "apple_pay" | "google_pay",
+  funding: "credit" | "debit" = "credit",
 ): GatewayName {
-  return walletType === "apple_pay" ? est.gatewayApplePay : est.gatewayGooglePay;
+  const credit = walletType === "apple_pay" ? est.gatewayApplePay : est.gatewayGooglePay;
+  if (funding !== "debit") return credit;
+  return (walletType === "apple_pay" ? est.gatewayApplePayDebit : est.gatewayGooglePayDebit) ?? credit;
 }
 
 /** Implementação (provider) a partir do nome do enum. */

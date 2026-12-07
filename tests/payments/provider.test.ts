@@ -30,6 +30,33 @@ describe("resolveWalletGateway", () => {
     expect(resolveWalletGateway(e, "apple_pay")).toBe("PAGARME");
     expect(resolveWalletGateway(e, "google_pay")).toBe("ASAAS");
   });
+
+  it("débito na carteira vai pro gateway do débito da carteira (crédito segue o seu)", () => {
+    const e = est({
+      gatewayApplePay: "PAGBANK",
+      gatewayGooglePay: "PAGBANK",
+      gatewayApplePayDebit: "TUNA",
+      gatewayGooglePayDebit: "TUNA",
+    });
+    expect(resolveWalletGateway(e, "apple_pay", "credit")).toBe("PAGBANK");
+    expect(resolveWalletGateway(e, "apple_pay", "debit")).toBe("TUNA");
+    expect(resolveWalletGateway(e, "google_pay", "credit")).toBe("PAGBANK");
+    expect(resolveWalletGateway(e, "google_pay", "debit")).toBe("TUNA");
+  });
+
+  it("sem débito da carteira configurado → usa o da carteira (como antes)", () => {
+    const e = est({ gatewayApplePay: "TUNA", gatewayApplePayDebit: null });
+    expect(resolveWalletGateway(e, "apple_pay", "debit")).toBe("TUNA");
+  });
+});
+
+describe("débito na carteira: só a Tuna, e desligado não cobra", () => {
+  it("matriz de capacidade", () => {
+    expect(gatewayImplements("TUNA", "applePayDebit")).toBe(true);
+    expect(gatewayImplements("PAGBANK", "applePayDebit")).toBe(false);
+    expect(gatewayImplements("PAGARME", "googlePayDebit")).toBe(false);
+    expect(canCharge({ pagarmeRecipientId: null }, "applePayDebit", "")).toBe(false);
+  });
 });
 
 describe("débito PagBank atrás da chave geral", () => {

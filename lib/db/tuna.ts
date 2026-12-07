@@ -124,6 +124,8 @@ const ROUTE_FIELD = {
   debit: "gatewayDebit",
   applePay: "gatewayApplePay",
   googlePay: "gatewayGooglePay",
+  applePayDebit: "gatewayApplePayDebit",
+  googlePayDebit: "gatewayGooglePayDebit",
 } as const satisfies Record<RouteKey, string>;
 
 /** Depois que o admin troca o modo da Tuna ou a chave dos cartões: cada método
@@ -141,6 +143,8 @@ export async function rerouteUnreadyTunaBars(mode: PaymentEnv, cardsEnabled: boo
         { gatewayDebit: "TUNA" },
         { gatewayApplePay: "TUNA" },
         { gatewayGooglePay: "TUNA" },
+        { gatewayApplePayDebit: "TUNA" },
+        { gatewayGooglePayDebit: "TUNA" },
       ],
     },
     select: {
@@ -154,6 +158,8 @@ export async function rerouteUnreadyTunaBars(mode: PaymentEnv, cardsEnabled: boo
       gatewayDebit: true,
       gatewayApplePay: true,
       gatewayGooglePay: true,
+      gatewayApplePayDebit: true,
+      gatewayGooglePayDebit: true,
     },
   });
   const ctx = tunaReadinessContext(mode, cardsEnabled);
@@ -174,7 +180,8 @@ export async function rerouteUnreadyTunaBars(mode: PaymentEnv, cardsEnabled: boo
     const field = ROUTE_FIELD[key];
     await prisma.establishment.updateMany({
       where: { id: { in: ids }, [field]: "TUNA" } as Prisma.EstablishmentWhereInput,
-      data: { [field]: ROUTE_FALLBACK[key] as PaymentProvider },
+      // Débito da carteira não tem outro gateway: volta a "só crédito" (null).
+      data: { [field]: (ROUTE_FALLBACK[key] || null) as PaymentProvider | null },
     });
   }
   console.log("[tuna/reroute]", JSON.stringify({ mode, cardsEnabled, bars: changed.size }));

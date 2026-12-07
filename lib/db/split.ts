@@ -339,7 +339,7 @@ export async function payShareByCode(code: string, input: SharePayInput): Promis
       });
     } else {
       const w = input as Extract<SharePayInput, { method: "google_pay" | "apple_pay" }>;
-      gateway = resolveWalletGateway(est, w.method);
+      gateway = resolveWalletGateway(est, w.method, w.funding === "debit" ? "debit" : "credit");
       const provider = getProviderByName(gateway);
       if (!provider.createWalletPayment) {
         await release();

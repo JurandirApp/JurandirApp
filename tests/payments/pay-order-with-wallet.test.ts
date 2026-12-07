@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   paymentUpdate: vi.fn(),
   createWalletPayment: vi.fn(),
   getCards: vi.fn(),
+  walletGw: vi.fn(),
   /** Provider Tuna REAL (guarda de prontidão); null = provider falso (PagBank). */
   real: null as null | import("@/lib/payments/types").PaymentProvider,
 }));
@@ -16,7 +17,10 @@ vi.mock("@/lib/db/prisma", () => ({
   },
 }));
 vi.mock("@/lib/payments", () => ({
-  resolveWalletGateway: () => (m.real ? "TUNA" : "PAGBANK"),
+  resolveWalletGateway: (...a: unknown[]) => {
+    m.walletGw(...a);
+    return m.real ? "TUNA" : "PAGBANK";
+  },
   getProviderByName: () => m.real ?? { name: "PAGBANK", createWalletPayment: m.createWalletPayment },
 }));
 vi.mock("@/lib/db/settings", () => ({ getTunaCardsEnabled: m.getCards }));
@@ -51,6 +55,20 @@ describe("payOrderWithWallet - antifraude (Device Fingerprint)", () => {
     await payOrderWithWallet("o1", "google_pay", "tok");
     expect(m.createWalletPayment.mock.calls[1][0]).not.toHaveProperty("deviceSessionId");
     expect(m.createWalletPayment.mock.calls[1][0]).not.toHaveProperty("client");
+  });
+});
+
+describe("payOrderWithWallet - gateway do débito da carteira", () => {
+  it("pedido DEBIT escolhe o gateway pelo débito da carteira", async () => {
+    m.createWalletPayment.mockResolvedValue({ chargeId: "W1", status: "pending" });
+    m.findUnique.mockResolvedValueOnce({
+      id: "o1", code: "ABC123", status: "AWAITING_PAYMENT", total: 50, platformFee: 4,
+      establishment: { id: "e1" }, payment: { id: "p1", method: "DEBIT" },
+    });
+    await payOrderWithWallet("o1", "apple_pay", "tok");
+    expect(m.walletGw).toHaveBeenCalledWith({ id: "e1" }, "apple_pay", "debit");
+    await payOrderWithWallet("o1", "apple_pay", "tok");
+    expect(m.walletGw).toHaveBeenLastCalledWith({ id: "e1" }, "apple_pay", "credit");
   });
 });
 

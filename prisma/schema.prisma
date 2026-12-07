@@ -164,6 +164,10 @@ model Establishment {
   // Pagar.me = único que implementa carteira hoje.
   gatewayApplePay        PaymentProvider     @default(PAGARME)
   gatewayGooglePay       PaymentProvider     @default(PAGARME)
+  // DÉBITO na carteira (cliente escolhe Crédito|Débito no app antes de abrir a
+  // carteira). Null = carteira só no crédito. Hoje só a Tuna faz débito de carteira.
+  gatewayApplePayDebit   PaymentProvider?
+  gatewayGooglePayDebit  PaymentProvider?
   ownerCpfCnpj           String?
   asaasAccountId         String?
   asaasWalletId          String?

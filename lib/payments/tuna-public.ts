@@ -14,6 +14,8 @@ type GatewayFields = {
   gatewayDebit: string;
   gatewayApplePay: string;
   gatewayGooglePay: string;
+  gatewayApplePayDebit?: string | null;
+  gatewayGooglePayDebit?: string | null;
 };
 
 export type TunaPublicEst = TunaEstFields & GatewayFields;
@@ -22,9 +24,15 @@ const NOT_READY: TunaPublicFlags = { pixReady: false, cardReady: false };
 
 /** O bar manda algum método pra Tuna? */
 export function routesToTuna(e: GatewayFields): boolean {
-  return [e.gatewayPix, e.gatewayCredit, e.gatewayDebit, e.gatewayApplePay, e.gatewayGooglePay].includes(
-    "TUNA",
-  );
+  return [
+    e.gatewayPix,
+    e.gatewayCredit,
+    e.gatewayDebit,
+    e.gatewayApplePay,
+    e.gatewayGooglePay,
+    e.gatewayApplePayDebit,
+    e.gatewayGooglePayDebit,
+  ].includes("TUNA");
 }
 
 /** Contexto da prontidão: modo em vigor (`ensureTunaMode`, cacheado) + chave

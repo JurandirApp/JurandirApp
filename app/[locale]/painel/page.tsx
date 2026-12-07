@@ -121,6 +121,8 @@ export default async function PainelPage({
         debit: est.gatewayDebit,
         applePay: est.gatewayApplePay,
         googlePay: est.gatewayGooglePay,
+        applePayDebit: est.gatewayApplePayDebit ?? "",
+        googlePayDebit: est.gatewayGooglePayDebit ?? "",
       }}
       pagbankConnected={Boolean(est.pagbankAccountId)}
       pagbankDebitEnabled={pagbankDebitEnabled}

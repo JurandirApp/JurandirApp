@@ -23,23 +23,17 @@ import { setWaiterModuleEnabled } from "@/lib/db/establishments";
 import { needsReconcile } from "@/lib/app/split";
 import { enqueueOrderReprint, enqueueTestJob } from "@/lib/db/print";
 import { reconcileOrder } from "@/lib/db/payments";
-import { getPagbankDebitEnabled } from "@/lib/db/settings";
 import { emitFiscalForOrder } from "@/lib/db/fiscal";
 import { AUDIT_MAX, listAuditPanelOrders, listPanelOrders, listPanelPrintJobs } from "@/lib/db/panel";
 import { toPanelMenuItem, toPanelOrder, toPanelPrintJob } from "@/lib/panel/adapters";
 import { cloudinaryConfigured, signUpload, type SignedUpload } from "@/lib/cloudinary";
 import { getOAuthUrl, signState, probePixReady } from "@/lib/payments/mercadopago";
 import { createPagarmeRecipient, getPagarmeKycLink, PagarmeError } from "@/lib/payments/pagarme";
-import { registerEstablishmentInTuna, getEstablishmentTunaStatus } from "@/lib/db/tuna";
+import { registerEstablishmentInTuna } from "@/lib/db/tuna";
 import { createSubaccount } from "@/lib/payments/asaas";
 import { getConnectUrl as getPagbankConnectUrl, signConnectState, ensurePagbankMode } from "@/lib/payments/pagbank";
-import {
-  ROUTE_FALLBACK,
-  ROUTE_KEYS,
-  canCharge,
-  type RouteKey,
-  type Routing,
-} from "@/lib/payments/capabilities";
+import { type RouteKey, type Routing } from "@/lib/payments/capabilities";
+import { savePaymentRouting, type SelectableGateway } from "@/lib/db/payment-routing";
 import { periodRange, type OrdersPeriod } from "@/lib/domain/period";
 import {
   normalizeWeekly,
@@ -204,52 +198,14 @@ export async function checkPixReadyAction(): Promise<{
   return { ready: res.ready, reason: res.reason, connected: Boolean(est.mpAccessToken) };
 }
 
-// Gateways que o painel deixa escolher (os demais do enum ficam de fora).
-const SELECTABLE_GATEWAYS = ["MERCADO_PAGO", "PAGARME", "ASAAS", "PAGBANK", "INFINITEPAY", "TUNA"] as const;
-type SelectableGateway = (typeof SELECTABLE_GATEWAYS)[number];
-
-/** Salva o gateway escolhido POR MÉTODO (Pix/Crédito/Débito/Apple Pay/Google Pay),
- *  validando cada um contra a matriz de capacidade + prontidão. Escolha inválida
- *  cai no fallback do método. Retorna os valores efetivos. */
+/** Salva o gateway escolhido POR MÉTODO (Pix/Crédito/Débito/Apple Pay/Google Pay
+ *  + débito na carteira) — regra em lib/db/payment-routing (mesma do app).
+ *  Retorna os valores efetivos. */
 export async function savePaymentRoutingAction(
-  routing: Routing,
-): Promise<{ ok: boolean; error?: string; routing: Record<RouteKey, SelectableGateway> }> {
+  routing: Partial<Routing>,
+): Promise<{ ok: boolean; error?: string; routing: Record<RouteKey, SelectableGateway | ""> }> {
   const s = await requireEst();
-  const [est, pagbankDebitEnabled, tuna] = await Promise.all([
-    prisma.establishment.findUnique({
-      where: { id: s.establishmentId! },
-      select: { pagarmeRecipientId: true, asaasWalletId: true, appmaxRecipientHash: true },
-    }),
-    getPagbankDebitEnabled(),
-    // Tuna: prontidão por método (visível + cadastrado no modo atual + status + chave dos cartões).
-    getEstablishmentTunaStatus(s.establishmentId!),
-  ]);
-  const readiness = {
-    ...(est ?? { pagarmeRecipientId: null }),
-    pagbankDebitEnabled,
-    tuna: { pixReady: tuna.pixReady, cardReady: tuna.cardReady },
-  };
-  const resolve = (key: RouteKey): SelectableGateway => {
-    const v = routing[key];
-    const selectable = (SELECTABLE_GATEWAYS as readonly string[]).includes(v);
-    return selectable && canCharge(readiness, key, v)
-      ? (v as SelectableGateway)
-      : (ROUTE_FALLBACK[key] as SelectableGateway);
-  };
-  const eff = Object.fromEntries(ROUTE_KEYS.map((k) => [k, resolve(k)])) as Record<
-    RouteKey,
-    SelectableGateway
-  >;
-  await prisma.establishment.update({
-    where: { id: s.establishmentId! },
-    data: {
-      gatewayPix: eff.pix,
-      gatewayCredit: eff.credit,
-      gatewayDebit: eff.debit,
-      gatewayApplePay: eff.applePay,
-      gatewayGooglePay: eff.googlePay,
-    },
-  });
+  const eff = await savePaymentRouting(s.establishmentId!, routing);
   // Sem revalidatePath aqui de propósito: o cliente já reflete o valor efetivo
   // pelo retorno desta action. Revalidar forçaria um re-render do servidor que
   // "pisca" a seleção (volta pro valor antigo e depois pro novo).

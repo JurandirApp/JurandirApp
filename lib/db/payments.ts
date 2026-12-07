@@ -410,7 +410,9 @@ export async function payOrderWithWallet(
   }
   // O pedido nasce como CREDIT (provider = gateway do crédito); a carteira tem
   // gateway próprio, então cobra por ele e grava no payment (reconcile/webhook).
-  const gateway = resolveWalletGateway(order.establishment, walletType);
+  // Pedido de carteira criado como DEBIT = cliente escolheu débito na carteira.
+  const funding = order.payment.method === "DEBIT" ? "debit" : "credit";
+  const gateway = resolveWalletGateway(order.establishment, walletType, funding);
   const provider = getProviderByName(gateway);
   if (!provider.createWalletPayment) return { status: "failed", statusDetail: "gateway sem wallet" };
   let res;
@@ -423,8 +425,7 @@ export async function payOrderWithWallet(
       description: `Pedido ${order.code}`,
       walletType,
       token,
-      // Pedido de carteira criado como DEBIT = cliente escolheu débito na carteira.
-      funding: order.payment.method === "DEBIT" ? "debit" : "credit",
+      funding,
       ...(fraud?.deviceSessionId ? { deviceSessionId: fraud.deviceSessionId } : {}),
       ...(fraud?.client ? { client: fraud.client } : {}),
     });

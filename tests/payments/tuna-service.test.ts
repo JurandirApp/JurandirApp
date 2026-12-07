@@ -157,6 +157,7 @@ describe("rerouteUnreadyTunaBars", () => {
     id: string; slug: string; tunaMerchantEnv: "TEST" | "PRODUCTION" | null;
     tunaPixStatus: string | null; tunaCardStatus: string | null;
     gatewayPix: string; gatewayCredit: string; gatewayDebit: string; gatewayApplePay: string; gatewayGooglePay: string;
+    gatewayApplePayDebit?: string | null; gatewayGooglePayDebit?: string | null;
   };
   const bar = (o: Partial<Bar> = {}): Bar => ({
     id: "e1", slug: "bar-do-ze", tunaMerchantEnv: "TEST", tunaPixStatus: "active", tunaCardStatus: "active",
@@ -180,7 +181,19 @@ describe("rerouteUnreadyTunaBars", () => {
       OR: [
         { gatewayPix: "TUNA" }, { gatewayCredit: "TUNA" }, { gatewayDebit: "TUNA" },
         { gatewayApplePay: "TUNA" }, { gatewayGooglePay: "TUNA" },
+        { gatewayApplePayDebit: "TUNA" }, { gatewayGooglePayDebit: "TUNA" },
       ],
+    });
+  });
+
+  it("débito da carteira na Tuna sem cartão pronto volta pra \"só crédito\" (null)", async () => {
+    m.findMany.mockResolvedValue([
+      bar({ id: "e9", tunaMerchantEnv: "TEST", gatewayApplePayDebit: "TUNA", gatewayGooglePayDebit: "TUNA" }),
+    ]);
+    await rerouteUnreadyTunaBars("PRODUCTION", true);
+    expect(updates()).toMatchObject({
+      gatewayApplePayDebit: { ids: ["e9"], value: null },
+      gatewayGooglePayDebit: { ids: ["e9"], value: null },
     });
   });
 
