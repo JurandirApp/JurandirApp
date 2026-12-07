@@ -3,6 +3,8 @@ import { listEstablishments } from "@/lib/db/establishments";
 import { toAppPayments, toOpenFields } from "@/lib/app/adapters";
 import { tunaPublicReadiness } from "@/lib/payments/tuna-public";
 import { labelLocale } from "@/lib/domain/schedule";
+import { listActiveMenuForKinds } from "@/lib/db/menu";
+import { menuKinds, type KindMenuItem } from "@/lib/domain/menu-kinds";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,13 @@ export async function GET(req: Request): Promise<Response> {
   const ests = (await listEstablishments()).filter((e) => e.status === "ACTIVE");
   // Prontidão da Tuna: modo + chave dos cartões lidos uma vez pra lista toda.
   const tunaOf = await tunaPublicReadiness(ests);
+  // Categorias da Home ("Cervejas", "Porções"…) que cada bar tem no cardápio.
+  const menuByEst = new Map<string, KindMenuItem[]>();
+  for (const r of await listActiveMenuForKinds(ests.map((e) => e.id))) {
+    const list = menuByEst.get(r.establishmentId) ?? [];
+    list.push(r);
+    menuByEst.set(r.establishmentId, list);
+  }
   const now = new Date();
   const establishments = ests.map((e) => ({
     id: e.id,
@@ -50,6 +59,8 @@ export async function GET(req: Request): Promise<Response> {
     logo: e.logoImg ?? null,
     cover: e.coverImg ?? null,
     ...toAppPayments({ ...e, tuna: tunaOf(e) }),
+    // Filtro "O que vai ser hoje?" da Home: ex. ["beers", "portions"].
+    kinds: menuKinds(menuByEst.get(e.id) ?? []),
   }));
 
   return Response.json({ establishments }, { headers: { ...CORS, ...PUBLIC_READ_CACHE } });
