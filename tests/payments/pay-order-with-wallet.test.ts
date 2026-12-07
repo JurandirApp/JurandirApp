@@ -100,6 +100,25 @@ describe("payOrderWithWallet - erro do gateway", () => {
     expect(r.status).toBe("failed");
     expect(r.uncertain).toBeUndefined();
   });
+  it("400 do Pagar.me → detalhe traz os CAMPOS recusados (e loga), sem valores do pedido", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const body = JSON.stringify({
+      message: "The request is invalid.",
+      errors: { "order.payments[0].credit_card.payload.google_pay.version": ["The version field is invalid."] },
+      request: { customer: { document: "12345678909" } },
+    });
+    m.createWalletPayment.mockRejectedValue(new PagarmeError(400, body));
+    const r = await payOrderWithWallet("o1", "google_pay", "tok");
+    expect(r.status).toBe("failed");
+    expect(r.statusDetail).toContain("google_pay.version");
+    expect(r.statusDetail).toContain("The version field is invalid.");
+    expect(r.statusDetail).not.toContain("12345678909");
+    const logged = warn.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(logged).toContain("ABC123");
+    expect(logged).toContain("google_pay.version");
+    expect(logged).not.toContain("12345678909");
+    warn.mockRestore();
+  });
   it("5xx do gateway → uncertain", async () => {
     m.createWalletPayment.mockRejectedValue(new PagbankError(502, "bad gateway"));
     const r = await payOrderWithWallet("o1", "google_pay", "tok");

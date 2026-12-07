@@ -2,6 +2,7 @@ import { OrderStatus, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { getProviderByName, resolveWalletGateway } from "@/lib/payments";
 import { isDefiniteGatewayFailure } from "@/lib/payments/gateway-errors";
+import { PagarmeError, pagarmeErrorSummary } from "@/lib/payments/pagarme";
 import {
   amountCovers,
   buildChargeId,
@@ -432,7 +433,15 @@ export async function payOrderWithWallet(
   } catch (e) {
     // Tuna: nunca o corpo cru da resposta (pode ter CPF/sessão) — só a mensagem curta.
     const statusDetail =
-      e instanceof TunaError ? tunaSafeMessage(e) : e instanceof Error ? e.message.slice(0, 160) : "erro";
+      e instanceof TunaError
+        ? tunaSafeMessage(e)
+        : e instanceof PagarmeError
+          ? pagarmeErrorSummary(e)
+          : e instanceof Error
+            ? e.message.slice(0, 160)
+            : "erro";
+    // Pagar.me: loga o motivo (campos recusados) — o app não mostra o detalhe.
+    if (e instanceof PagarmeError) console.warn("[carteira] pagarme recusou", order.code, walletType, statusDetail);
     // Só um 4xx do gateway prova que NÃO cobrou; 5xx/rede/timeout/parse → incerto
     // (pode ter cobrado): quem chama não pode tratar como recusa.
     if (isDefiniteGatewayFailure(e)) return { status: "failed", statusDetail };

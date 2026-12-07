@@ -125,6 +125,22 @@ export class PagarmeError extends Error {
   }
 }
 
+/** Resumo SEGURO de um erro do Pagar.me pra diagnóstico: status + `message` +
+ *  os CAMPOS recusados (`errors`, que traz caminho do campo → motivo). Nunca o
+ *  corpo inteiro (pode ecoar CPF/telefone do pedido). Corpo não-JSON → só o
+ *  começo do texto. */
+export function pagarmeErrorSummary(e: PagarmeError): string {
+  let out = `Pagarme ${e.status}`;
+  try {
+    const j = JSON.parse(e.body) as { message?: unknown; errors?: unknown };
+    if (typeof j.message === "string") out += `: ${j.message}`;
+    if (j.errors && typeof j.errors === "object") out += ` | ${JSON.stringify(j.errors)}`;
+  } catch {
+    out += `: ${e.body.slice(0, 200)}`;
+  }
+  return out.slice(0, 800);
+}
+
 async function call<T>(path: string, init?: RequestInit, keyOverride?: string): Promise<T> {
   const res = await fetch(`${baseUrl()}${path}`, {
     ...init,
@@ -226,11 +242,9 @@ type GooglePayRaw = {
 
 function mapGooglePay(raw: string): Record<string, unknown> {
   const t = JSON.parse(raw) as GooglePayRaw;
-  const sm = JSON.parse(t.signedMessage) as {
-    encryptedMessage: string;
-    ephemeralPublicKey: string;
-    tag: string;
-  };
+  // signed_message vai como a STRING original do Google (suporte Pagar.me,
+  // 2026-12-07): remontar como objeto faz a validação recusar (400).
+  const sm = t.signedMessage;
   return {
     signature: t.signature,
     intermediate_signing_key: {

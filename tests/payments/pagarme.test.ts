@@ -269,3 +269,30 @@ describe("getPagarmeKycLink", () => {
     expect(fn.mock.calls[0][1].method).toBe("POST");
   });
 });
+
+describe("pagarmeProvider.createWalletPayment (Google Pay)", () => {
+  it("repassa o signed_message como STRING original (sem remontar) e merchant_identifier = conta", async () => {
+    process.env.PAGARME_GOOGLE_PAY_MERCHANT_ID = "acc_conta";
+    const signedMessage = '{"encryptedMessage":"EM","ephemeralPublicKey":"EPK","tag":"TG"}';
+    const signedKey = '{"keyValue":"KV","keyExpiration":"123"}';
+    const token = JSON.stringify({
+      signature: "SIG",
+      intermediateSigningKey: { signedKey, signatures: ["S1"] },
+      protocolVersion: "ECv2",
+      signedMessage,
+    });
+    const fn = seq([{ id: "or_1", status: "pending", charges: [{ id: "ch_1", status: "pending" }] }]);
+    await pagarmeProvider.createWalletPayment!({
+      est, reference: "PED-1", total: 10.3, platformFee: 0.3, description: "Pedido PED-1",
+      walletType: "google_pay", token,
+    } as never);
+    const body = JSON.parse(fn.mock.calls[0][1].body);
+    const gp = body.payments[0].credit_card.payload.google_pay;
+    expect(gp.signed_message).toBe(signedMessage);
+    expect(gp.intermediate_signing_key).toEqual({ signed_key: signedKey, signatures: ["S1"] });
+    expect(gp.version).toBe("ECv2");
+    expect(gp.signature).toBe("SIG");
+    expect(gp.merchant_identifier).toBe("acc_conta");
+    delete process.env.PAGARME_GOOGLE_PAY_MERCHANT_ID;
+  });
+});
