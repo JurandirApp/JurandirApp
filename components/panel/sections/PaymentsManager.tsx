@@ -449,7 +449,7 @@ function KycFinish() {
             <div className="mt-3">
               <p className="m-0 mb-1.5 text-[11px] text-ink/45">{t("pgKycQrHint")}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`data:image/png;base64,${qr}`} alt="QR Pagar.me" className="h-40 w-40 rounded-lg border-2 border-ink/10" />
+              <img src={`data:${/^(PD94|PHN2)/.test(qr) ? "image/svg+xml" : "image/png"};base64,${qr}`} alt="QR Pagar.me" className="h-40 w-40 rounded-lg border-2 border-ink/10" />
             </div>
           )}
           {msg && <p className="m-0 mt-2 text-xs font-medium text-[#e11d48]">{msg}</p>}

@@ -11,6 +11,8 @@ export type AdminEst = {
   isLive?: boolean;
   paymentProvider?: "ASAAS" | "MERCADO_PAGO";
   paymentOnboarded?: boolean;
+  pagarmeRecipientId?: string;
+  pagarmeRecipientStatus?: string;
   printerIp?: string;
   printEnabled?: boolean;
   hasPrintToken?: boolean;

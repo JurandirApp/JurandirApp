@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { pagarmeProvider, createPagarmeRecipient, getPagarmeKycLink } from "@/lib/payments/pagarme";
+import {
+  pagarmeProvider,
+  createPagarmeRecipient,
+  getPagarmeKycLink,
+  getPagarmeRecipient,
+} from "@/lib/payments/pagarme";
 import { PIX_EXPIRES_MIN } from "@/lib/domain/pricing";
 import type { Establishment } from "@prisma/client";
 
@@ -267,6 +272,25 @@ describe("getPagarmeKycLink", () => {
     });
     expect(fn.mock.calls[0][0]).toContain("/recipients/rp_new/kyc_link");
     expect(fn.mock.calls[0][1].method).toBe("POST");
+  });
+  it("lê o QR do campo real do Pagar.me (base64_qrcode, SVG)", async () => {
+    // resposta real (2026-12-09): { url, base64_qrcode: "<base64 de um SVG>" }
+    seq([{ url: "https://check-identity.baas.stone.com.br?token=t", base64_qrcode: "PD94bWwg" }]);
+    const r = await getPagarmeKycLink("re_x");
+    expect(r.url).toBe("https://check-identity.baas.stone.com.br?token=t");
+    expect(r.base64).toBe("PD94bWwg");
+  });
+});
+
+describe("getPagarmeRecipient", () => {
+  it("GET /recipients/{id} → id, nome e status", async () => {
+    const fn = seq([{ id: "re_abc", name: "Bar X", status: "active", document: "123" }]);
+    await expect(getPagarmeRecipient("re_abc")).resolves.toEqual({
+      id: "re_abc",
+      name: "Bar X",
+      status: "active",
+    });
+    expect(fn.mock.calls[0][0]).toContain("/recipients/re_abc");
   });
 });
 

@@ -1185,7 +1185,19 @@
       "printTest": "Imprimir prueba",
       "printSaved": "Configuración guardada",
       "printTestQueued": "Comanda de prueba en cola",
-      "printNeedToken": "Primero genera el token del agente"
+      "printNeedToken": "Primero genera el token del agente",
+      "pgLinkTitle": "Receptor Pagar.me (creado en el panel de Pagar.me)",
+      "pgLinkPlaceholder": "re_...",
+      "pgLinkBtn": "Vincular",
+      "pgLinkCurrent": "Vinculado: {id} ({status})",
+      "pgLinkOk": "Vinculado: {name} ({status})",
+      "pgLinkErr_format": "Código inválido — debe empezar con re_",
+      "pgLinkErr_platform": "Ese es el receptor de Jurandir",
+      "pgLinkErr_inuse": "Ya vinculado a {other}",
+      "pgLinkErr_notfound": "Establecimiento no encontrado",
+      "pgLinkErr_missing": "Pagar.me no encontró ese receptor (verifique cuenta/producción)",
+      "pgLinkErr_gateway": "Error al consultar Pagar.me, intente de nuevo",
+      "pgLinkConfirm": "¿Vincular {id} a {name}? Los pagos Pagar.me de este establecimiento irán a ese receptor."
     },
     "status": {
       "ativo": "Activo",

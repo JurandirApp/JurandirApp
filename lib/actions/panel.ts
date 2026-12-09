@@ -28,7 +28,7 @@ import { AUDIT_MAX, listAuditPanelOrders, listPanelOrders, listPanelPrintJobs } 
 import { toPanelMenuItem, toPanelOrder, toPanelPrintJob } from "@/lib/panel/adapters";
 import { cloudinaryConfigured, signUpload, type SignedUpload } from "@/lib/cloudinary";
 import { getOAuthUrl, signState, probePixReady } from "@/lib/payments/mercadopago";
-import { createPagarmeRecipient, getPagarmeKycLink, PagarmeError } from "@/lib/payments/pagarme";
+import { createPagarmeRecipient, getPagarmeKycLink, PagarmeError, pagarmeErrorSummary } from "@/lib/payments/pagarme";
 import { registerEstablishmentInTuna } from "@/lib/db/tuna";
 import { createSubaccount } from "@/lib/payments/asaas";
 import { getConnectUrl as getPagbankConnectUrl, signConnectState, ensurePagbankMode } from "@/lib/payments/pagbank";
@@ -262,6 +262,7 @@ export async function generatePagarmeKycLinkAction(): Promise<{
     if (!link.url && !link.base64) return { ok: false, error: "not-ready" };
     return { ok: true, url: link.url, base64: link.base64 };
   } catch (e) {
+    console.error("[pagarme kyc_link]", est.pagarmeRecipientId, e instanceof PagarmeError ? pagarmeErrorSummary(e) : e);
     // 401/403 = o Pagar.me RECUSOU a operação (restrição de IP/permissão) — não
     // é "ainda preparando". Como a Vercel tem IP dinâmico, o link tem que ser
     // gerado pelo painel do Pagar.me (Recebedores) ou pelo e-mail do recebedor.

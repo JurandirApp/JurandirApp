@@ -683,11 +683,31 @@ export async function getPagarmeKycLink(
   recipientId: string,
 ): Promise<{ url: string; base64: string; expiresAt: string }> {
   await ensurePagarmeMode();
-  const r = await call<{ url?: string; base64?: string; expiration_date?: string }>(
-    `/recipients/${recipientId}/kyc_link`,
-    { method: "POST" },
+  // O QR vem em `base64_qrcode` (base64 de um SVG) — `base64` fica de fallback.
+  const r = await call<{
+    url?: string;
+    base64?: string;
+    base64_qrcode?: string;
+    expiration_date?: string;
+  }>(`/recipients/${recipientId}/kyc_link`, { method: "POST" });
+  return {
+    url: r.url ?? "",
+    base64: r.base64_qrcode ?? r.base64 ?? "",
+    expiresAt: r.expiration_date ?? "",
+  };
+}
+
+/** Recebedor no Pagar.me (GET /recipients/{id}) — usado pra conferir um
+ *  recebedor criado à mão no painel do Pagar.me antes de vincular a um bar.
+ *  Erro do Pagar.me sobe como PagarmeError (404 = código desconhecido). */
+export async function getPagarmeRecipient(
+  recipientId: string,
+): Promise<{ id: string; name: string; status: string }> {
+  await ensurePagarmeMode();
+  const r = await call<{ id?: string; name?: string; status?: string }>(
+    `/recipients/${recipientId}`,
   );
-  return { url: r.url ?? "", base64: r.base64 ?? "", expiresAt: r.expiration_date ?? "" };
+  return { id: r.id ?? recipientId, name: r.name ?? "", status: r.status ?? "" };
 }
 
 /** Consulta o status atual do recebedor direto no Pagar.me (GET). Usado pra

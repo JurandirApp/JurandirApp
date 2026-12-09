@@ -27,7 +27,7 @@ import {
   getTunaCardsEnabled,
 } from "@/lib/db/settings";
 import { bustPagbankModeCache } from "@/lib/payments/pagbank";
-import { bustPagarmeModeCache } from "@/lib/payments/pagarme";
+import { bustPagarmeModeCache, getPagarmeRecipient, PagarmeError } from "@/lib/payments/pagarme";
 import { bustTunaModeCache } from "@/lib/payments/tuna";
 import { rerouteUnreadyTunaBars } from "@/lib/db/tuna";
 import type { PaymentEnv } from "@prisma/client";
@@ -174,6 +174,49 @@ export async function deleteEstablishmentAction(id: string): Promise<void> {
   await assertAdmin();
   await prisma.establishment.delete({ where: { id } }); // cascades users/menu/orders/stats
   revalidatePath("/admin");
+}
+
+/** Vincula a um bar um recebedor criado À MÃO no painel do Pagar.me (alternativa
+ *  ao formulário + prova de vida pelo nosso painel). Só ADMIN: o código decide
+ *  pra quem vai o dinheiro do bar. Confere no Pagar.me antes de gravar e recusa
+ *  o recebedor da plataforma e um já vinculado a outro bar. */
+export async function linkPagarmeRecipientAction(
+  estId: string,
+  recipientId: string,
+): Promise<
+  | { ok: true; name: string; status: string }
+  | { ok: false; error: "format" | "platform" | "in-use" | "notfound" | "not-found" | "gateway"; other?: string }
+> {
+  await assertAdmin();
+  const id = (recipientId ?? "").trim();
+  if (!/^re_[a-z0-9]{10,40}$/i.test(id)) return { ok: false, error: "format" };
+  const platformIds = [
+    process.env.PAGARME_PLATFORM_RECIPIENT_ID,
+    process.env.PAGARME_PLATFORM_RECIPIENT_ID_TEST,
+  ].map((v) => v?.trim());
+  if (platformIds.includes(id)) return { ok: false, error: "platform" };
+
+  const est = await prisma.establishment.findUnique({ where: { id: estId }, select: { id: true } });
+  if (!est) return { ok: false, error: "notfound" };
+  const other = await prisma.establishment.findFirst({
+    where: { pagarmeRecipientId: id, id: { not: estId } },
+    select: { id: true, name: true },
+  });
+  if (other) return { ok: false, error: "in-use", other: other.name };
+
+  let recipient: { name: string; status: string };
+  try {
+    recipient = await getPagarmeRecipient(id);
+  } catch (e) {
+    if (e instanceof PagarmeError && e.status === 404) return { ok: false, error: "not-found" };
+    return { ok: false, error: "gateway" };
+  }
+  await prisma.establishment.update({
+    where: { id: estId },
+    data: { pagarmeRecipientId: id, pagarmeRecipientStatus: recipient.status },
+  });
+  revalidatePath("/admin");
+  return { ok: true, name: recipient.name, status: recipient.status };
 }
 
 /** Cria a subconta Asaas do estabelecimento e marca pagamentos como ativos. */

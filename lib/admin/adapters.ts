@@ -14,6 +14,7 @@ type DbEst = {
   posto: string | null; radiusM: number | null; phone: string | null; email: string | null;
   website: string | null; whatsapp: string | null; instagram: string | null; logoImg: string | null; isLive: boolean;
   paymentProvider: string; paymentOnboarded: boolean;
+  pagarmeRecipientId?: string | null; pagarmeRecipientStatus?: string | null;
   printerIp: string | null; printEnabled: boolean; printAgentToken: string | null;
   waiterModuleEnabled: boolean;
   users?: { email: string }[];
@@ -53,6 +54,8 @@ export function toAdminEst(db: DbEst, cur?: MonthlyStatLite): AdminEst {
     isLive: db.isLive,
     paymentProvider: db.paymentProvider === "MERCADO_PAGO" ? "MERCADO_PAGO" : "ASAAS",
     paymentOnboarded: db.paymentOnboarded,
+    pagarmeRecipientId: db.pagarmeRecipientId ?? "",
+    pagarmeRecipientStatus: db.pagarmeRecipientStatus ?? "",
     printerIp: db.printerIp ?? "",
     printEnabled: db.printEnabled,
     hasPrintToken: Boolean(db.printAgentToken),

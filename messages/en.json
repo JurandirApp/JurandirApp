@@ -1169,7 +1169,19 @@
       "printTest": "Test print",
       "printSaved": "Config saved",
       "printTestQueued": "Test ticket queued",
-      "printNeedToken": "Generate the agent token first"
+      "printNeedToken": "Generate the agent token first",
+      "pgLinkTitle": "Pagar.me recipient (created in the Pagar.me dashboard)",
+      "pgLinkPlaceholder": "re_...",
+      "pgLinkBtn": "Link",
+      "pgLinkCurrent": "Linked: {id} ({status})",
+      "pgLinkOk": "Linked: {name} ({status})",
+      "pgLinkErr_format": "Invalid code — must start with re_",
+      "pgLinkErr_platform": "That is Jurandir’s own recipient",
+      "pgLinkErr_inuse": "Already linked to {other}",
+      "pgLinkErr_notfound": "Establishment not found",
+      "pgLinkErr_missing": "Pagar.me did not find this recipient (check account/production)",
+      "pgLinkErr_gateway": "Failed to reach Pagar.me, try again",
+      "pgLinkConfirm": "Link {id} to {name}? This establishment’s Pagar.me payments will go to this recipient."
     },
     "status": {
       "ativo": "Active",

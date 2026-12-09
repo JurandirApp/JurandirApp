@@ -8,6 +8,7 @@ import type { AdminEst } from "@/lib/data/admin";
 import {
   connectAsaasAction,
   getMpConnectUrlAction,
+  linkPagarmeRecipientAction,
   setPrinterConfigAction,
   regeneratePrintTokenAction,
   testPrintAction,
@@ -64,6 +65,65 @@ function PaymentConnect({ e }: { e: AdminEst }) {
         {t("payConnectMp")}
       </button>
       {msg && <span className="text-[11px] text-ink/60">{msg}</span>}
+    </div>
+  );
+}
+
+/** Vincula um recebedor Pagar.me criado à mão no painel da Pagar.me (código re_...). */
+function PagarmeRecipientLink({ e }: { e: AdminEst }) {
+  const t = useTranslations("admin.cadastros");
+  const [code, setCode] = useState("");
+  const [current, setCurrent] = useState({ id: e.pagarmeRecipientId ?? "", status: e.pagarmeRecipientStatus ?? "" });
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const link = async () => {
+    const id = code.trim();
+    if (!id) return;
+    if (!window.confirm(t("pgLinkConfirm", { id, name: e.name }))) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await linkPagarmeRecipientAction(e.id, id);
+      if (r.ok) {
+        setCurrent({ id, status: r.status });
+        setCode("");
+        setMsg(t("pgLinkOk", { name: r.name || id, status: r.status }));
+      } else {
+        const key =
+          r.error === "in-use" ? "pgLinkErr_inuse" : r.error === "not-found" ? "pgLinkErr_missing" : `pgLinkErr_${r.error}`;
+        setMsg(t(key, { other: r.other ?? "" }));
+      }
+    } catch {
+      setMsg(t("pgLinkErr_gateway"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] font-semibold text-ink/70">{t("pgLinkTitle")}</span>
+      {current.id && (
+        <span className="text-[11px] text-ink/60">{t("pgLinkCurrent", { id: current.id, status: current.status || "?" })}</span>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          value={code}
+          onChange={(ev) => setCode(ev.target.value)}
+          placeholder={t("pgLinkPlaceholder")}
+          className="w-56 rounded-lg border border-ink/15 bg-white px-2 py-1 font-mono text-[11px]"
+        />
+        <button
+          type="button"
+          disabled={busy || !code.trim()}
+          onClick={link}
+          className="rounded-lg bg-ink px-2.5 py-1 text-[11px] font-bold text-sand disabled:opacity-50"
+        >
+          {t("pgLinkBtn")}
+        </button>
+        {msg && <span className="text-[11px] text-ink/60">{msg}</span>}
+      </div>
     </div>
   );
 }
@@ -243,6 +303,10 @@ export function CadastrosSection() {
 
               <div className="mt-2 border-t border-ink/10 pt-2">
                 <PaymentConnect e={e} />
+              </div>
+
+              <div className="mt-2 border-t border-ink/10 pt-2">
+                <PagarmeRecipientLink e={e} />
               </div>
 
               <div className="mt-2 border-t border-ink/10 pt-2">
