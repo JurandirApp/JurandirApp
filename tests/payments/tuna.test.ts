@@ -302,19 +302,43 @@ describe("buildTunaCustomer", () => {
 });
 
 describe("tunaSplitItem", () => {
-  it("um item com o total e o split do bar (total − comissão)", () => {
-    expect(tunaSplitItem(est, 20, 1.6, "Pedido PED-1")).toEqual({
+  // A Tuna cobra a taxa dela da CONTA PRINCIPAL (a nossa). Pra comissão chegar
+  // inteira (igual ao Pagar.me, onde o bar paga a taxa do gateway), o valor do
+  // bar desconta comissão + taxa da Tuna do método (plano 5684: Pix 2%,
+  // crédito 4,9%, débito 3,2%), taxa arredondada PRA CIMA no centavo.
+  it("Pix: bar recebe total − comissão − 2% da Tuna", () => {
+    expect(tunaSplitItem(est, 20, 1.6, "Pedido PED-1", "pix")).toEqual({
       detailUniqueId: "1",
       productDescription: "Pedido PED-1",
       itemQuantity: 1,
       amount: 20,
-      split: { merchantId: "jur_est1", amount: 18.4 },
+      split: { merchantId: "jur_est1", amount: 18 },
     });
+  });
+  it("crédito 4,9% e débito 3,2% (taxa arredondada pra cima)", () => {
+    // 46,35 × 4,9% = 2,27115 → 2,28; 46,35 − 1,35 − 2,28 = 42,72
+    expect(tunaSplitItem(est, 46.35, 1.35, "x", "credit").split.amount).toBe(42.72);
+    // 46,35 × 3,2% = 1,4832 → 1,49; 46,35 − 1,35 − 1,49 = 43,51
+    expect(tunaSplitItem(est, 46.35, 1.35, "x", "debit").split.amount).toBe(43.51);
+  });
+  it("caso real do Renan: Pix R$ 1,08 com comissão 0,03 → bar 1,02 (0,03 Tuna + 0,03 nossa)", () => {
+    expect(tunaSplitItem(est, 1.08, 0.03, "x", "pix").split.amount).toBe(1.02);
+  });
+  it("taxa configurável por env (TUNA_FEE_*_PCT)", () => {
+    process.env.TUNA_FEE_PIX_PCT = "1.5";
+    try {
+      expect(tunaSplitItem(est, 20, 1.6, "x", "pix").split.amount).toBe(18.1);
+    } finally {
+      delete process.env.TUNA_FEE_PIX_PCT;
+    }
+  });
+  it("nunca negativo", () => {
+    expect(tunaSplitItem(est, 0.05, 0.05, "x", "credit").split.amount).toBe(0);
   });
   it("bar sem cadastro na Tuna → TunaError 422", () => {
     let e: unknown;
     try {
-      tunaSplitItem(noMerchant, 20, 1.6, "x");
+      tunaSplitItem(noMerchant, 20, 1.6, "x", "pix");
     } catch (x) {
       e = x;
     }
@@ -398,7 +422,7 @@ describe("tunaProvider.createPixCharge", () => {
         productDescription: "Pedido PED-1",
         itemQuantity: 1,
         amount: 20,
-        split: { merchantId: "jur_est1", amount: 18.4 },
+        split: { merchantId: "jur_est1", amount: 18 },
       },
     ]);
     expect(b.paymentData).toMatchObject({
@@ -511,7 +535,7 @@ describe("tunaProvider.createCardTokenPayment", () => {
     expect(headersOf(fn)["Idempotency-Key"]).toBe("init:PED-2");
     const b = bodyOf(fn);
     expect(b.tokenSession).toBe("sess_1");
-    expect(b.paymentItems.items[0].split).toEqual({ merchantId: "jur_est1", amount: 18.4 });
+    expect(b.paymentItems.items[0].split).toEqual({ merchantId: "jur_est1", amount: 17.42 });
     expect(b.paymentData.paymentMethods[0]).toEqual({
       paymentMethodType: "1",
       amount: 20,
@@ -771,7 +795,7 @@ describe("tunaProvider.createWalletPayment", () => {
     expect(headersOf(fn, 1)["Idempotency-Key"]).toBe("init:PED-3");
     const b = bodyOf(fn, 1);
     expect(b.tokenSession).toBe("sess_w");
-    expect(b.paymentItems.items[0].split).toEqual({ merchantId: "jur_est1", amount: 18.4 });
+    expect(b.paymentItems.items[0].split).toEqual({ merchantId: "jur_est1", amount: 17.42 });
     const m = b.paymentData.paymentMethods[0];
     expect(m.paymentMethodType).toBe("1");
     expect(m.installments).toBe(1);

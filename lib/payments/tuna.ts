@@ -314,23 +314,43 @@ async function assertTunaReady(est: TunaEstFields, group: "pix" | "card"): Promi
   return mode;
 }
 
-/** Item único do pedido com o split do bar: o bar recebe total − comissão; o
- *  resto (comissão, menos as taxas da Tuna) fica na conta da plataforma.
+export type TunaFeeMethod = "pix" | "credit" | "debit";
+
+/** Taxa da Tuna (% sobre o total) por método — plano 5684: Pix 2%, crédito
+ *  4,9%, débito 3,2%. Sobrescreve com TUNA_FEE_PIX_PCT / _CREDIT_PCT / _DEBIT_PCT. */
+const TUNA_FEE_DEFAULT_PCT: Record<TunaFeeMethod, number> = { pix: 2, credit: 4.9, debit: 3.2 };
+
+function tunaFeePct(method: TunaFeeMethod): number {
+  const raw = process.env[`TUNA_FEE_${method.toUpperCase()}_PCT`]?.trim().replace(",", ".");
+  const v = raw ? Number(raw) : NaN;
+  return Number.isFinite(v) && v >= 0 ? v : TUNA_FEE_DEFAULT_PCT[method];
+}
+
+/** Item único do pedido com o split do bar. A Tuna desconta a taxa DELA da
+ *  conta principal (a nossa), então o bar recebe total − comissão − taxa da
+ *  Tuna do método (taxa arredondada pra cima no centavo): assim a comissão
+ *  chega inteira — mesmo modelo do Pagar.me, onde o bar paga a taxa do gateway.
  *  Sem cadastro do bar na Tuna → recusa (4xx, antes de qualquer chamada). */
 export function tunaSplitItem(
   est: Pick<Establishment, "tunaMerchantExternalId">,
   total: number,
   platformFee: number,
   description: string,
+  method: TunaFeeMethod,
 ) {
   const merchantId = est.tunaMerchantExternalId;
   if (!merchantId) throw tunaLocalError(422, "bar sem cadastro na Tuna");
+  // centavos inteiros (evita 0,1+0,2); -1e-9 tira o ruído de ponto flutuante do ceil
+  const totalCents = Math.round(total * 100);
+  const feeCents = Math.round(platformFee * 100);
+  const tunaCents = Math.ceil((totalCents * tunaFeePct(method)) / 100 - 1e-9);
+  const barCents = Math.max(0, totalCents - feeCents - tunaCents);
   return {
     detailUniqueId: "1",
     productDescription: description,
     itemQuantity: 1,
     amount: total,
-    split: { merchantId, amount: round2(total - platformFee) },
+    split: { merchantId, amount: barCents / 100 },
   };
 }
 
@@ -540,7 +560,7 @@ export const tunaProvider: PaymentProvider = {
   name: "TUNA",
   async createPixCharge(input: PixChargeInput): Promise<PixCharge> {
     const { est, reference, total, platformFee, customerName, customerDocument, customerPhone, description } = input;
-    const item = tunaSplitItem(est, total, platformFee, description);
+    const item = tunaSplitItem(est, total, platformFee, description, "pix");
     const mode = await assertTunaReady(est, "pix");
     const customer = buildTunaCustomer(
       reference,
@@ -581,7 +601,7 @@ export const tunaProvider: PaymentProvider = {
       customerName, customerDocument, customerPhone, tuna, client } = input;
     const sessionId = str(tuna?.sessionId);
     if (!sessionId) throw tunaLocalError(422, "cartão Tuna exige a sessão de tokenização");
-    const item = tunaSplitItem(est, total, platformFee, description);
+    const item = tunaSplitItem(est, total, platformFee, description, method);
     const mode = await assertTunaReady(est, "card");
     const orderCustomer = buildTunaCustomer(
       reference,
@@ -626,7 +646,7 @@ export const tunaProvider: PaymentProvider = {
   // decifra). Também exige uma sessão (NewSession) no Init.
   async createWalletPayment(input: WalletPaymentInput): Promise<CardPaymentResult> {
     const { est, reference, total, platformFee, description, walletType, token, deviceSessionId, client } = input;
-    const item = tunaSplitItem(est, total, platformFee, description);
+    const item = tunaSplitItem(est, total, platformFee, description, input.funding === "debit" ? "debit" : "credit");
     const mode = await assertTunaReady(est, "card"); // antes do NewSession
     const customer = buildTunaCustomer(reference, {}, mode);
     const sessionId = await createTunaSession({ id: customer.id, email: customer.email }, mode);
