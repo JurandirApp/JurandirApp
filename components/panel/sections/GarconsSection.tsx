@@ -1,11 +1,43 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import type { Waiter } from "@/lib/data/panel";
 import { usePanel } from "../context";
+import { WaiterReportView } from "./WaiterReportView";
 
 export function GarconsSection() {
+  const t = useTranslations("panel.garcons");
+  const [view, setView] = useState<"team" | "report">("team");
+
+  return (
+    <div>
+      <div className="mb-4 flex gap-1 rounded-xl bg-ink/[0.06] p-1">
+        {(
+          [
+            ["team", "viewTeam", "groups"],
+            ["report", "viewReport", "insights"],
+          ] as const
+        ).map(([id, key, icon]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setView(id)}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold"
+            style={view === id ? { background: "#141821", color: "#EDD8A3" } : { color: "rgba(20,24,33,.6)" }}
+          >
+            <Icon name={icon} size={16} />
+            {t(key)}
+          </button>
+        ))}
+      </div>
+      {view === "team" ? <TeamView /> : <WaiterReportView />}
+    </div>
+  );
+}
+
+function TeamView() {
   const { waiters, openWaiterEditor } = usePanel();
   const t = useTranslations("panel.garcons");
 

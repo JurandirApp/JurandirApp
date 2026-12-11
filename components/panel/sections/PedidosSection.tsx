@@ -12,6 +12,7 @@ import {
   statusColors,
 } from "@/lib/panel/helpers";
 import { usePanel } from "../context";
+import { PeriodFilter } from "../PeriodFilter";
 
 const pillStyle = (active: boolean) =>
   active
@@ -29,8 +30,6 @@ export function PedidosSection() {
     setTab,
   } = usePanel();
   const t = useTranslations("panel.pedidos");
-  const [cFrom, setCFrom] = useState("");
-  const [cTo, setCTo] = useState("");
 
   // Pix expirado sai do "aguardando" (QR morto no MP) → não superlota a lista.
   const agu = orders.filter((o) => o.st === "aguardando" && !o.expired);
@@ -94,58 +93,7 @@ export function PedidosSection() {
       )}
 
       {/* Filtro de período — respeita o "início do dia" configurado. */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {(
-          [
-            ["hoje", "periodToday"],
-            ["ontem", "periodYesterday"],
-            ["d7", "period7d"],
-          ] as const
-        ).map(([k, key]) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setOrdersPeriod({ kind: k })}
-            className="whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium"
-            style={pillStyle(ordersPeriod.kind === k)}
-          >
-            {t(key)}
-          </button>
-        ))}
-        <div
-          className="ml-1 flex items-center gap-1.5 rounded-full border-2 bg-white px-2.5 py-1"
-          style={{
-            borderColor: ordersPeriod.kind === "custom" ? "#141821" : "rgba(20,24,33,.12)",
-          }}
-        >
-          <Icon name="calendar_month" size={15} className="text-ink/40" />
-          <input
-            type="date"
-            value={cFrom}
-            onChange={(e) => setCFrom(e.target.value)}
-            aria-label={t("periodFrom")}
-            className="w-[112px] bg-transparent text-xs font-medium text-ink/70 outline-none"
-          />
-          <span className="text-xs text-ink/40">{t("periodTo")}</span>
-          <input
-            type="date"
-            value={cTo}
-            onChange={(e) => setCTo(e.target.value)}
-            aria-label={t("periodToDate")}
-            className="w-[112px] bg-transparent text-xs font-medium text-ink/70 outline-none"
-          />
-          <button
-            type="button"
-            disabled={!cFrom || !cTo}
-            onClick={() =>
-              cFrom && cTo && setOrdersPeriod({ kind: "custom", from: cFrom, to: cTo })
-            }
-            className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-bold text-sand disabled:opacity-40"
-          >
-            {t("periodApply")}
-          </button>
-        </div>
-      </div>
+      <PeriodFilter value={ordersPeriod} onChange={setOrdersPeriod} />
 
       <div className="mb-4 flex gap-2 overflow-x-auto">
         {filters.map(([id, label, n]) => (
