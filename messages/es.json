@@ -357,7 +357,10 @@
       "newItem": "Nuevo artículo",
       "adjustPrices": "Ajustar precios",
       "edit": "Editar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "sortLabel": "Ordenar ítems",
+      "sortDefault": "Registro",
+      "sortAz": "A-Z"
     },
     "bulkAdjust": {
       "title": "Ajustar precios en lote",
