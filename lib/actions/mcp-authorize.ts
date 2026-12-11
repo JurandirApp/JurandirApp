@@ -10,8 +10,10 @@ export type AuthorizeMcpResult =
   | { ok: true; redirectTo: string }
   | { ok: false; error: "invalidCredentials" | "notEstablishment" | "invalidRequest" | "tooManyAttempts" };
 
-/** Janela e limites de tentativas erradas na tela de permissão. */
-export const MCP_LOGIN_WINDOW_MS = 15 * 60_000;
+/** Janela e limites de tentativas erradas na tela de permissão. Sem `export`:
+ *  arquivo "use server" só pode exportar funções async — exportar um número
+ *  faz o Next recusar TODA chamada da action ("Could not connect right now"). */
+const MCP_LOGIN_WINDOW_MS = 15 * 60_000;
 const MAX_FAILS_PER_EMAIL = 10;
 const MAX_FAILS_PER_IP = 30;
 /** Hash bcrypt descartável: e-mail inexistente custa o mesmo tempo que senha errada. */
