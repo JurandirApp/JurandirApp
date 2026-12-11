@@ -14,6 +14,8 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { deliverOrder } from "@/lib/db/orders";
 import { markItemReady, buildOrderTimeline } from "@/lib/db/delivery";
 import { upsertWaiter, deleteWaiter } from "@/lib/db/waiters";
+import { listWaiterDeliveries } from "@/lib/db/waiter-report";
+import { buildWaiterReport, type WaiterReport } from "@/lib/domain/waiter-report";
 import { listPendingCalls, handleCall } from "@/lib/db/help";
 import { upsertMenuItem, deleteMenuItem, bulkAdjustPrices } from "@/lib/db/menu";
 import type { ItemChange } from "@/lib/pricing/bulk-adjust";
@@ -109,6 +111,23 @@ export async function listAuditOrdersAction(
 
 /** Re-fetch the session establishment's orders do período pedido (default: hoje).
  *  O painel usa isto no poll e ao trocar o filtro de período. */
+/** Desempenho dos garçons no período (mesas atendidas, pedidos e valor entregues,
+ *  por garçom e por mesa). `waiterId` filtra para um garçom só. O período respeita
+ *  o "início do dia" do bar, igual à aba Pedidos. */
+export async function waiterReportAction(
+  period: OrdersPeriod,
+  waiterId?: string | null,
+): Promise<WaiterReport> {
+  const s = await requireEst();
+  const est = await prisma.establishment.findUnique({
+    where: { id: s.establishmentId! },
+    select: { dayStartHour: true },
+  });
+  const range = periodRange(period, est?.dayStartHour ?? 0, Date.now());
+  const rows = await listWaiterDeliveries(s.establishmentId!, range);
+  return buildWaiterReport(rows, waiterId);
+}
+
 /** Rastreio por mesa de um dia ("YYYY-MM-DD", fuso BR) — pedidos pagos agrupados
  *  por mesa, pro painel. */
 export async function tableTrackingAction(day: string) {
