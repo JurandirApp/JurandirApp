@@ -332,6 +332,10 @@ describe("tunaSplitItem", () => {
       delete process.env.TUNA_FEE_PIX_PCT;
     }
   });
+  it("caso PED-804B3784: débito R$ 4,33 com comissão 0,13 → bar 4,06 (comissão chega inteira)", () => {
+    // 4,33 × 3,2% = 0,1386 → 0,14; 4,33 − 0,13 − 0,14 = 4,06
+    expect(tunaSplitItem(est, 4.33, 0.13, "x", "debit").split.amount).toBe(4.06);
+  });
   it("nunca negativo", () => {
     expect(tunaSplitItem(est, 0.05, 0.05, "x", "credit").split.amount).toBe(0);
   });
