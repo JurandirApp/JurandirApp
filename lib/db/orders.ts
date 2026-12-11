@@ -16,6 +16,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { priceItemsFromMenu } from "./order-pricing";
 import { newShareCode, planSplit } from "../domain/split-plan";
 import { OrderError } from "@/lib/domain/order-errors";
+import { minOrderBlocks, minOrderOf } from "@/lib/domain/min-order";
 
 export { OrderError, isClosedError } from "@/lib/domain/order-errors";
 
@@ -44,6 +45,9 @@ export async function createOrder(input: OrderCreateInput) {
   // Preço/nome de cada item saem do CARDÁPIO (nunca do que o cliente mandou).
   const items = await priceItemsFromMenu(est.id, data.items);
   const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
+  // Consumo mínimo no modo "bloquear": recusa aqui também (o app/site já avisa
+  // antes — isto garante a regra mesmo em app antigo ou chamada direta).
+  if (minOrderBlocks(minOrderOf(est), subtotal)) throw new OrderError("minOrder");
   const { platformFee, serviceFee, total } = computeTotals(
     subtotal,
     est.platformFeePct,

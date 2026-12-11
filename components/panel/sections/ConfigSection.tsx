@@ -10,8 +10,10 @@ import { PrintersManager } from "./PrintersManager";
 import { PrinterSetupGuide } from "./PrinterSetupGuide";
 import { PaymentsManager } from "./PaymentsManager";
 import { KitchenHoursCard } from "./KitchenHoursCard";
+import { MinOrderCard } from "./MinOrderCard";
 import { LocalePicker } from "@/components/site/LocalePicker";
 import type { KitchenConfig } from "@/lib/domain/kitchen";
+import type { MinOrderSettings } from "@/lib/domain/min-order";
 
 const PRINT_STATUS_STYLE: Record<
   string,
@@ -25,9 +27,13 @@ const PRINT_STATUS_STYLE: Record<
 export function ConfigSection({
   kitchen,
   onKitchenSaved,
+  minOrder,
+  onMinOrderSaved,
 }: {
   kitchen: KitchenConfig;
   onKitchenSaved: (cfg: KitchenConfig) => void;
+  minOrder: MinOrderSettings;
+  onMinOrderSaved: (s: MinOrderSettings) => void;
 }) {
   const {
     pw,
@@ -48,6 +54,7 @@ export function ConfigSection({
   } = usePanel();
   const t = useTranslations("panel.config");
   const tk = useTranslations("panel.kitchen");
+  const tmin = useTranslations("panel.minOrder");
 
   return (
     <div className="max-w-[1000px]">
@@ -142,6 +149,12 @@ export function ConfigSection({
         <Card className="md:col-span-2">
           <CardTitle icon="soup_kitchen">{tk("title")}</CardTitle>
           <KitchenHoursCard initial={kitchen} onSaved={onKitchenSaved} />
+        </Card>
+
+        {/* Consumo mínimo por pedido — aviso no cardápio e, se quiser, bloqueio */}
+        <Card className="md:col-span-2">
+          <CardTitle icon="payments">{tmin("title")}</CardTitle>
+          <MinOrderCard initial={minOrder} onSaved={onMinOrderSaved} />
         </Card>
 
         {/* Pagamentos — matriz método × gateway + conexões (MP / Pagar.me / …) */}

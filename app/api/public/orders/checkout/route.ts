@@ -1,5 +1,5 @@
 import { createOrder, getOrdersByIds } from "@/lib/db/orders";
-import { isClosedError } from "@/lib/domain/order-errors";
+import { isClosedError, isMinOrderError } from "@/lib/domain/order-errors";
 import { KitchenClosedError } from "@/lib/domain/kitchen";
 import { createCardCheckout } from "@/lib/db/payments";
 import { orderCreateSchema } from "@/lib/validation";
@@ -49,6 +49,9 @@ export async function POST(req: Request): Promise<Response> {
     // Bar fechado agora (horário configurado) → 409 { error: "closed" }.
     if (isClosedError(e)) {
       return Response.json({ ok: false, error: "closed" }, { status: 409, headers: CORS });
+    }
+    if (isMinOrderError(e)) {
+      return Response.json({ ok: false, error: "minOrder" }, { status: 422, headers: CORS });
     }
     if (e instanceof KitchenClosedError) {
       return Response.json({ ok: false, error: "kitchenClosed" }, { status: 409, headers: CORS });

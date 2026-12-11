@@ -1,5 +1,5 @@
 import { createOrder, getOrdersByIds, cancelPendingOrder } from "@/lib/db/orders";
-import { OrderError, isClosedError } from "@/lib/domain/order-errors";
+import { OrderError, isClosedError, isMinOrderError } from "@/lib/domain/order-errors";
 import { KitchenClosedError } from "@/lib/domain/kitchen";
 import { reconcileOrder } from "@/lib/db/payments";
 import { orderCreateSchema } from "@/lib/validation";
@@ -59,6 +59,10 @@ export async function POST(req: Request): Promise<Response> {
     // Bar fechado agora → 409 { error: "closed" } (o app mostra o aviso).
     if (isClosedError(e)) {
       return Response.json({ error: "closed" }, { status: 409, headers: CORS });
+    }
+    // Abaixo do consumo mínimo (bar no modo "bloquear") → 422 { error: "minOrder" }.
+    if (isMinOrderError(e)) {
+      return Response.json({ error: "minOrder" }, { status: 422, headers: CORS });
     }
     // Plano de conta dividida inválido (soma, mínimo, itens…) → 422 com o código.
     if (e instanceof OrderError && e.code.startsWith("split_")) {

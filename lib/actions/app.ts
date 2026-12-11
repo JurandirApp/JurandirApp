@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { createOrder, getOrdersByIds } from "@/lib/db/orders";
-import { isClosedError, OrderError } from "@/lib/domain/order-errors";
+import { isClosedError, isMinOrderError, OrderError } from "@/lib/domain/order-errors";
 import {
   createCardCheckout,
   reconcileOrder,
@@ -79,6 +79,7 @@ export async function createOrderAction(
   } catch (e) {
     // "closed" = bar fechado agora (o site mostra o aviso).
     if (isClosedError(e)) return { ok: false, error: "closed" };
+    if (isMinOrderError(e)) return { ok: false, error: "minOrder" };
     // Item que não bate com o cardápio (mudou/pausou) — o site pede pra atualizar.
     if (e instanceof OrderError && e.code === "itemUnavailable") return { ok: false, error: e.code };
     // Divisão inválida (soma/mínimo/itens) — o site mostra a regra.
@@ -114,9 +115,11 @@ export async function payCardAction(
       status: "failed",
       ...(isClosedError(e)
         ? { detail: "closed" }
-        : e instanceof KitchenClosedError
-          ? { detail: e.code }
-          : {}),
+        : isMinOrderError(e)
+          ? { detail: "minOrder" }
+          : e instanceof KitchenClosedError
+            ? { detail: e.code }
+            : {}),
     };
   }
 }
@@ -137,6 +140,7 @@ export async function createWalletOrderAction(
     return { ok: true, order: toClientOrder(created) };
   } catch (e) {
     if (isClosedError(e)) return { ok: false, error: "closed" };
+    if (isMinOrderError(e)) return { ok: false, error: "minOrder" };
     return { ok: false, error: e instanceof KitchenClosedError ? e.code : "failed" };
   }
 }

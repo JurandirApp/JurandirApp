@@ -526,6 +526,8 @@ export function ClientApp({
                   ? t("previewPayDisabled")
                   : r.error === "itemUnavailable"
                     ? t("itemUnavailable")
+                  : r.error === "minOrder"
+                    ? t("minOrderRejected")
                   : r.error && SPLIT_ERRORS.has(r.error)
                     ? t(`split.err.${r.error.slice("split_".length)}`)
                     : t("orderError"),

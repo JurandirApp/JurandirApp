@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import { money } from "@/lib/panel/helpers";
+import { belowMinOrder, minOrderBlocks, minOrderText } from "@/lib/domain/min-order";
 import { PAY_IDS, PM, isComingSoon } from "@/lib/data/app";
 import { cartTotal, fees } from "@/lib/app/helpers";
 import { buildSplitPayment, equalDraft, expandUnits, type SplitDraft } from "@/lib/app/split-editor";
@@ -31,6 +32,9 @@ export function CheckoutScreen() {
 
   const total = cartTotal(cart, menu);
   const { fee, grand } = fees(total, est.platformFeePct, est.serviceFeePct);
+  // Consumo mínimo (base = itens): "block" trava o pagamento; "warn" só avisa.
+  const minBlocked = minOrderBlocks(est.minOrder, total);
+  const minBelow = belowMinOrder(est.minOrder, total);
   const full = mode === "full";
   // Bar fechado agora: o pedido é permitido, mas o cliente confirma antes
   // ("O estabelecimento está fechado, realmente gostaria de continuar?").
@@ -97,6 +101,10 @@ export function CheckoutScreen() {
   // acessível pelo cabeçalho do resumo).
   if (preview) {
     payLabel = t("previewPayDisabled");
+    payBg = "#cbd5e1";
+    onPay = null;
+  } else if (minBlocked && est.minOrder) {
+    payLabel = t("minOrderPay", { amount: money(est.minOrder.amount) });
     payBg = "#cbd5e1";
     onPay = null;
   }
@@ -300,6 +308,26 @@ export function CheckoutScreen() {
         </ModeBtn>
       </div>
 
+      {/* Consumo mínimo: abaixo do valor → aviso (e, no modo bloquear, explica
+          por que o botão de pagar está desativado). */}
+      {minBelow && est.minOrder && (
+        <div
+          role={minBlocked ? "alert" : "note"}
+          className="mb-3 flex items-start gap-2.5 rounded-2xl px-4 py-3 text-[13px] font-semibold leading-[1.35]"
+          style={minBlocked ? { background: "#fef2f2", color: "#b91c1c" } : { background: "#fff7ed", color: "#9a3412" }}
+        >
+          <Icon name={minBlocked ? "block" : "info"} size={20} className="mt-px flex-shrink-0" />
+          <span>
+            {minOrderText(est.minOrder, money)}
+            <span className="mt-0.5 block font-medium opacity-80">
+              {minBlocked
+                ? t("minOrderBlocked", { missing: money(est.minOrder.amount - total) })
+                : t("minOrderWarn", { missing: money(est.minOrder.amount - total) })}
+            </span>
+          </span>
+        </div>
+      )}
+
       {full ? (
         <>
           <h2 className="m-0 mb-2 text-sm font-semibold text-ink/70">{t("paymentMethod")}</h2>
@@ -308,7 +336,7 @@ export function CheckoutScreen() {
           {!preview && (
           <WalletButtons
             config={wallets}
-            disabled={paying}
+            disabled={paying || minBlocked}
             prepare={() => {
               // Bar fechado: a carteira só abre depois da confirmação (o cliente
               // toca de novo — a folha da carteira precisa do toque do usuário).

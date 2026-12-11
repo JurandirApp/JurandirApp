@@ -51,6 +51,7 @@ import {
 import type { OrdersPeriod } from "@/lib/domain/period";
 import type { WeekSchedule } from "@/lib/domain/schedule";
 import type { KitchenConfig } from "@/lib/domain/kitchen";
+import type { MinOrderSettings } from "@/lib/domain/min-order";
 import type { PagarmeRecipientForm, TunaMerchantFormInput } from "@/lib/validation";
 import type { RouteKey, Routing } from "@/lib/payments/capabilities";
 import {
@@ -116,6 +117,7 @@ export function PanelApp({
   dayStartSet: dayStartSet0,
   weekly: weekly0,
   kitchen: kitchen0,
+  minOrder: minOrder0,
   profile: profile0,
   images,
   orders: orders0,
@@ -144,6 +146,7 @@ export function PanelApp({
   dayStartSet: boolean;
   weekly: WeekSchedule;
   kitchen: KitchenConfig;
+  minOrder: MinOrderSettings;
   profile: ProfileForm;
   images: { cover: string | null; logo: string | null };
   orders: Order[];
@@ -187,6 +190,7 @@ export function PanelApp({
   const [dayStartSet, setDayStartSet] = useState(dayStartSet0);
   const [weekly, setWeeklyState] = useState<WeekSchedule>(weekly0);
   const [kitchen, setKitchen] = useState<KitchenConfig>(kitchen0);
+  const [minOrder, setMinOrder] = useState<MinOrderSettings>(minOrder0);
   const [period, setPeriod] = useState("hoje");
   const [openPay, setOpenPay] = useState<string | null>(null);
   const [menuCat, setMenuCat] = useState("Todos");
@@ -897,7 +901,12 @@ export function PanelApp({
             {tab === "ia" && <IaSection />}
             {tab === "perfil" && <PerfilSection />}
             {tab === "config" && (
-              <ConfigSection kitchen={kitchen} onKitchenSaved={setKitchen} />
+              <ConfigSection
+                kitchen={kitchen}
+                onKitchenSaved={setKitchen}
+                minOrder={minOrder}
+                onMinOrderSaved={setMinOrder}
+              />
             )}
           </main>
         </div>

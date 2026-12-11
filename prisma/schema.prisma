@@ -134,6 +134,12 @@ model Establishment {
   // seguem). Vazio = cozinha sempre aberta (nunca bloqueia).
   kitchenHours           Json?
   kitchenCategories      String[]            @default([])
+  // Consumo mínimo por pedido (ver lib/domain/min-order.ts). mode: "warn" (só
+  // avisa) | "block" (recusa abaixo do mínimo). Base = soma dos itens.
+  minOrderEnabled        Boolean             @default(false)
+  minOrderAmount         Decimal?            @db.Decimal(10, 2)
+  minOrderMode           String              @default("warn")
+  minOrderMessage        String?
   // Personalização do display de mesa (QR): textos/opções — ver lib/domain/qr-tent.ts.
   qrTent                 Json?
   status                 EstablishmentStatus @default(ACTIVE)

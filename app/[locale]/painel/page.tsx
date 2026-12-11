@@ -26,6 +26,7 @@ import {
 import { periodRange } from "@/lib/domain/period";
 import { normalizeWeekly } from "@/lib/domain/schedule";
 import { kitchenConfigOf } from "@/lib/domain/kitchen";
+import { minOrderSettingsOf } from "@/lib/domain/min-order";
 import { PanelApp } from "@/components/panel/PanelApp";
 
 export async function generateMetadata({
@@ -99,6 +100,7 @@ export default async function PainelPage({
       dayStartSet={est.dayStartSet}
       weekly={normalizeWeekly(est.weeklyHours)}
       kitchen={kitchenConfigOf(est)}
+      minOrder={minOrderSettingsOf(est)}
       profile={toProfileForm(est)}
       images={{ cover: est.coverImg, logo: est.logoImg }}
       orders={dbOrders.map(toPanelOrder)}

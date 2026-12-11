@@ -6,6 +6,7 @@ import { openStatus } from "@/lib/domain/schedule";
 import { optionLabels } from "@/lib/print/escpos";
 import type { AppEstablishment, PayId } from "@/lib/data/app";
 import { canCharge } from "@/lib/payments/capabilities";
+import { minOrderOf } from "@/lib/domain/min-order";
 import { COVER_IMG } from "@/lib/data/panel";
 import type { MenuItem } from "@/lib/data/panel";
 import type { ClientOrder, Share } from "@/lib/app/helpers";
@@ -86,6 +87,7 @@ type DbEst = DbEstPayments & {
   whatsapp: string | null; instagram: string | null; phone: string | null; website: string | null;
   /** Horário semanal cru do banco (`Establishment.weeklyHours`). */
   weeklyHours?: unknown;
+  minOrderEnabled: boolean; minOrderAmount: unknown; minOrderMode: string; minOrderMessage: string | null;
 };
 
 /** `openNow` + `nextOpenLabel` (só quando fechado) — campos públicos do bar. */
@@ -113,6 +115,7 @@ export function toAppEstablishment(e: DbEst, now = new Date(), locale: string = 
     serviceFeePct: e.serviceFeePct,
     posto: e.posto ?? "",
     ...toAppPayments(e),
+    minOrder: minOrderOf(e),
     // Contato do cardápio = só WhatsApp (link wa.me). Sem WhatsApp cadastrado,
     // usa o telefone do bar; sem nenhum, o botão some (nada de número fictício).
     whatsapp: waLink(e.whatsapp) ?? waLink(e.phone) ?? "",

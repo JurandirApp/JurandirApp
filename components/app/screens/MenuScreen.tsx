@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import type { MenuItem } from "@/lib/data/panel";
 import { money } from "@/lib/panel/helpers";
+import { minOrderText } from "@/lib/domain/min-order";
 import { CATS, CAT_ICON } from "@/lib/data/app";
 import { cartCount, cartTotal } from "@/lib/app/helpers";
 import { useApp } from "../context";
@@ -339,6 +340,17 @@ export function MenuScreen() {
           <p className="m-0 px-4 pt-2 text-sm text-[#64748b] lg:px-0">
             {t("resultLabel", { count: list.length, q })}
           </p>
+        )}
+
+        {/* Consumo mínimo do bar (configurado no painel) — sempre visível no topo */}
+        {est.minOrder && (
+          <div
+            role="note"
+            className="mx-4 mb-3 mt-1 flex items-start gap-2.5 rounded-2xl bg-[#fff7ed] px-4 py-3 text-[#9a3412] lg:mx-0"
+          >
+            <Icon name="info" size={20} className="mt-px flex-shrink-0" />
+            <span className="text-[13px] font-semibold leading-[1.35]">{minOrderText(est.minOrder, money)}</span>
+          </div>
         )}
 
         {/* Cozinha fechada — aviso forte (não bloqueia: dá pra pedir e pagar) */}

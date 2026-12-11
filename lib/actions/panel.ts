@@ -6,6 +6,7 @@ import { saveKitchenConfig } from "@/lib/db/kitchen";
 import { normalizeQrTentConfig, type QrTentConfig } from "@/lib/domain/qr-tent";
 import { verifyPrintToken } from "@/lib/auth/print-link";
 import type { KitchenConfig } from "@/lib/domain/kitchen";
+import { parseMinOrderSettings, type MinOrderSettings } from "@/lib/domain/min-order";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getSession } from "@/lib/auth/session";
@@ -740,6 +741,27 @@ export async function saveKitchenConfigAction(
   const config = await saveKitchenConfig(s.establishmentId!, hours, categories);
   revalidatePath("/painel");
   return { ok: true, config };
+}
+
+/** Consumo mínimo por pedido (painel → Configurações): ligado/desligado, valor,
+ *  modo (só avisar | bloquear) e texto do aviso. Normaliza no servidor. */
+export async function saveMinOrderAction(
+  raw: unknown,
+): Promise<{ ok: boolean; settings?: MinOrderSettings }> {
+  const s = await requireEst();
+  const v = parseMinOrderSettings(raw);
+  if (!v) return { ok: false };
+  await prisma.establishment.update({
+    where: { id: s.establishmentId! },
+    data: {
+      minOrderEnabled: v.enabled,
+      minOrderAmount: v.amount,
+      minOrderMode: v.mode,
+      minOrderMessage: v.message,
+    },
+  });
+  revalidatePath("/painel");
+  return { ok: true, settings: v };
 }
 
 /** Personalização do display de mesa (QR) — painel → QR Codes → display.
