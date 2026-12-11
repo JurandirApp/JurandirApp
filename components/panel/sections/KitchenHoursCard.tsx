@@ -3,7 +3,6 @@
 import { useMemo, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
-import { CATS } from "@/lib/data/panel";
 import { saveKitchenConfigAction } from "@/lib/actions/panel";
 import { kitchenConfigured, type KitchenConfig } from "@/lib/domain/kitchen";
 import type { WeekSchedule } from "@/lib/domain/schedule";
@@ -20,17 +19,17 @@ export function KitchenHoursCard({
   initial: KitchenConfig;
   onSaved: (cfg: KitchenConfig) => void;
 }) {
-  const { menu, toast } = usePanel();
+  const { menu, toast, taxonomy } = usePanel();
   const t = useTranslations("panel.kitchen");
   const tcat = useTranslations("panel.cat");
   const [hours, setHours] = useState<WeekSchedule>(initial.hours);
   const [cats, setCats] = useState<string[]>(initial.categories);
   const [saving, startSaving] = useTransition();
 
-  // Opções: categorias fixas do cardápio + qualquer outra que já exista nos itens.
+  // Opções: categorias do bar (ordem do painel) + qualquer outra que exista nos itens.
   const options = useMemo(
-    () => [...new Set([...Object.keys(CATS), ...menu.map((m) => m.cat), ...initial.categories])],
-    [menu, initial.categories],
+    () => [...new Set([...taxonomy.map((c) => c.name), ...menu.map((m) => m.cat), ...initial.categories])],
+    [taxonomy, menu, initial.categories],
   );
   const label = (c: string) => (tcat.has(c) ? tcat(c) : c);
 

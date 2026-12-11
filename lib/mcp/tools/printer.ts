@@ -3,14 +3,13 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { configurePrinter, countActivePrinters, findEstOrder, findEstPrinter, printStats, setAutoPrint, type PrinterPatch } from "@/lib/db/mcp-ops";
 import { enqueueOrderReprint, enqueueTestJob } from "@/lib/db/print";
 import { brDateTime } from "@/lib/domain/invoice-report";
-import { CATS } from "@/lib/data/panel";
+import { canonicalCategories } from "../categories";
 import { McpUserError, type McpCtx } from "../context";
 import { guard, text } from "../result";
 import { periodArgShape, resolvePeriod } from "../period-arg";
 
 /** Comanda pendente há mais que isso = agente de impressão provavelmente parado. */
 export const STUCK_PENDING_MS = 2 * 60_000;
-const CATEGORY_NAMES = Object.keys(CATS);
 
 const when = (d: Date) => {
   const { date, time } = brDateTime(d);
@@ -121,7 +120,7 @@ export function registerPrinterTools(server: McpServer, ctx: McpCtx): void {
     "impressora_configurar",
     {
       title: "Configurar o que a impressora imprime",
-      description: `Define as categorias que vão para a impressora (${CATEGORY_NAMES.join(", ")}), se ela imprime o pedido completo (balcão), se é a padrão (recebe o que não tem impressora) e se está ativa. Endereço/IP e pareamento só pelo painel.`,
+      description: `Define as categorias que vão para a impressora (as do cardápio do bar), se ela imprime o pedido completo (balcão), se é a padrão (recebe o que não tem impressora) e se está ativa. Endereço/IP e pareamento só pelo painel.`,
       inputSchema: {
         impressoraId: z.string().min(1),
         categorias: z.array(z.string()).max(20).optional(),
@@ -132,8 +131,8 @@ export function registerPrinterTools(server: McpServer, ctx: McpCtx): void {
     },
     ({ impressoraId, categorias, pedidoCompleto, padrao, ativa }) =>
       guard(async () => {
-        const bad = (categorias ?? []).filter((c) => !CATEGORY_NAMES.includes(c));
-        if (bad.length) throw new McpUserError(`Categoria inválida: ${bad.join(", ")}. Use: ${CATEGORY_NAMES.join(", ")}.`);
+        // Categorias do cardápio do bar (grafia oficial; recusa as desconhecidas).
+        if (categorias) categorias = await canonicalCategories(est, categorias);
         const patch: PrinterPatch = {};
         if (categorias !== undefined) patch.categories = categorias;
         if (pedidoCompleto !== undefined) patch.fullOrder = pedidoCompleto;

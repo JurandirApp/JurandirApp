@@ -45,6 +45,7 @@ import {
   signEstablishmentImageUploadAction,
   testPrintAction,
   upsertMenuItemAction,
+  moveMenuItemsAction,
   upsertWaiterAction,
   deleteWaiterAction,
 } from "@/lib/actions/panel";
@@ -81,6 +82,8 @@ import { IaSection } from "./sections/IaSection";
 import { PerfilSection } from "./sections/PerfilSection";
 import { ConfigSection } from "./sections/ConfigSection";
 import { ItemEditorModal } from "./modals/ItemEditorModal";
+import { CategoriesModal } from "./modals/CategoriesModal";
+import { applyRenames, type Taxonomy } from "@/lib/domain/menu-taxonomy";
 import { BulkAdjustModal } from "./modals/BulkAdjustModal";
 import { WaiterEditorModal } from "./modals/WaiterEditorModal";
 import { ConfirmDialog } from "./modals/ConfirmDialog";
@@ -122,6 +125,7 @@ export function PanelApp({
   images,
   orders: orders0,
   menu: menu0,
+  taxonomy: taxonomy0,
   waiters: waiters0,
   waiterModule: waiterModule0,
   qrs: qrs0,
@@ -151,6 +155,7 @@ export function PanelApp({
   images: { cover: string | null; logo: string | null };
   orders: Order[];
   menu: MenuItem[];
+  taxonomy: Taxonomy;
   waiters: Waiter[];
   waiterModule: boolean;
   qrs: Qr[];
@@ -178,6 +183,9 @@ export function PanelApp({
   // aba Pedidos, que é dono de `orders`). Ver kpiPeriodToOrders + o efeito abaixo.
   const [kpiOrders, setKpiOrders] = useState<Order[]>(orders0);
   const [menu, setMenu] = useState<MenuItem[]>(menu0);
+  // Categorias do bar (ordem do painel) + modal "Organizar categorias".
+  const [taxonomy, setTaxonomy] = useState<Taxonomy>(taxonomy0);
+  const [catsOpen, setCatsOpen] = useState(false);
   const [waiters, setWaiters] = useState<Waiter[]>(waiters0);
   const [qrs, setQrs] = useState<Qr[]>(qrs0);
   const [printJobs, setPrintJobs] = useState<PanelPrintJob[]>(printJobs0);
@@ -428,6 +436,19 @@ export function PanelApp({
       csvModel: () => toast(t("toasts.csvModel")),
       csvImport: () => toast(t("toasts.csvImport")),
       openBulkAdjust: () => setBulkOpen(true),
+      taxonomy,
+      openCategories: () => setCatsOpen(true),
+      moveItems: async (ids, category, subcategory) => {
+        const r = await moveMenuItemsAction(ids, category, subcategory);
+        if (!r.ok) {
+          toast(t("toasts.itemCategoryError"));
+          return false;
+        }
+        const set = new Set(ids);
+        setMenu((prev) => prev.map((m) => (m.dbId && set.has(m.dbId) ? { ...m, cat: category, sub: subcategory } : m)));
+        toast(t("toasts.itemsMoved", { count: r.moved ?? ids.length }));
+        return true;
+      },
 
       openWaiterEditor: (waiter) => setEditingWaiter({ waiter }),
       askDeleteWaiter: (waiter) => setDelWaiter(waiter),
@@ -754,7 +775,7 @@ export function PanelApp({
     };
   }, [
     t, beach, now, slug, orders, kpiOrders, menu, waiters, qrs, stats, tab, orderFilter, ordersPeriod, dayStart,
-    dayStartSet, period, openPay, menuCat,
+    dayStartSet, period, openPay, menuCat, taxonomy,
     itemCat, qrLabel, aud, audPage, profile, weekly, profSaved, pw, pwMsg,
     printer, prMsg, toggles, printJobs, printEnabled, hasPrintToken, printToken,
     mpConnected, mpPixReady, mpResult, coverImg, logoImg, uploadingImg,
@@ -807,7 +828,7 @@ export function PanelApp({
         setEditing(null);
         toast(t("toasts.itemSaved"));
       } else {
-        toast(t("toasts.itemError"));
+        toast(t(r.error === "invalidCategory" ? "toasts.itemCategoryError" : "toasts.itemError"));
       }
     });
   };
@@ -914,8 +935,27 @@ export function PanelApp({
         {editing && (
           <ItemEditorModal
             item={editing.item}
+            taxonomy={taxonomy}
             onClose={() => setEditing(null)}
             onSave={saveItem}
+            onToast={toast}
+          />
+        )}
+        {catsOpen && (
+          <CategoriesModal
+            taxonomy={taxonomy}
+            menu={menu}
+            onClose={() => setCatsOpen(false)}
+            onSaved={(tax, renames) => {
+              setTaxonomy(tax);
+              setMenu((prev) =>
+                prev.map((m) => {
+                  const [cat, sub] = applyRenames(m.cat, m.sub, renames);
+                  return cat === m.cat && sub === m.sub ? m : { ...m, cat, sub };
+                }),
+              );
+              setCatsOpen(false);
+            }}
             onToast={toast}
           />
         )}

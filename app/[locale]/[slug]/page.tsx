@@ -1,4 +1,5 @@
 import { qstashConfigured } from "@/lib/push/qstash";
+import { customerMenu } from "@/lib/domain/menu-taxonomy";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
@@ -60,12 +61,15 @@ export default async function ClientAppPage({
   // parâmetro é ignorado e a página é a normal do cliente.
   const preview = wantsPreview(previewParam) && canPreview(await getSession(), dbEst.id);
   const loc = local ?? (beach ? DEFAULT_LOC_BEACH : DEFAULT_LOC_TABLE);
+  // Categorias do bar (ordem do painel) + itens em ordem alfabética dentro de cada subcategoria.
+  const { items: menuRows, categories } = customerMenu(dbMenu, dbEst.menuTaxonomy);
 
   return (
     <ClientApp
       est={appEst}
       wallets={wallets}
-      menu={dbMenu.map((m) => ({ ...toAppMenuItem(m), kitchen: isKitchenCategory(kitchen, m.category) }))}
+      menu={menuRows.map((m) => ({ ...toAppMenuItem(m), kitchen: isKitchenCategory(kitchen, m.category) }))}
+      categories={categories}
       kitchen={kitchen}
       beach={beach}
       loc={loc}

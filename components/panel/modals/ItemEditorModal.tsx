@@ -6,9 +6,9 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { Icon } from "@/components/ui/Icon";
 import { Input, Textarea } from "@/components/ui/Input";
 import { signItemPhotoUploadAction } from "@/lib/actions/panel";
-import { CATS, type MenuItem, type MenuFiscalFields } from "@/lib/data/panel";
+import { type MenuItem, type MenuFiscalFields } from "@/lib/data/panel";
+import type { Taxonomy } from "@/lib/domain/menu-taxonomy";
 
-const CN = Object.keys(CATS);
 const UNITS = ["g", "kg", "ml", "L"];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB
 const num = (x: string) => parseFloat(String(x).replace(",", ".")) || 0;
@@ -40,11 +40,14 @@ const toInt = (x: string) => Math.max(0, parseInt(x, 10) || 0);
 
 export function ItemEditorModal({
   item,
+  taxonomy,
   onSave,
   onClose,
   onToast,
 }: {
   item: MenuItem | null;
+  /** Categorias/subcategorias do bar (as únicas opções do formulário). */
+  taxonomy: Taxonomy;
   onSave: (item: MenuItem) => void;
   onClose: () => void;
   onToast: (msg: string) => void;
@@ -58,8 +61,8 @@ export function ItemEditorModal({
     old: item?.old ? String(item.old) : "",
     measure: item?.measure ? String(item.measure) : "",
     unit: item?.unit ?? "g",
-    cat: item?.cat ?? "Bebidas",
-    sub: item?.sub ?? "Drinks",
+    cat: item?.cat ?? taxonomy[0]?.name ?? "",
+    sub: item?.sub ?? taxonomy[0]?.subs[0] ?? "",
     photo: item?.photo ?? "",
   }));
   const [uploading, setUploading] = useState(false);
@@ -120,8 +123,11 @@ export function ItemEditorModal({
   }, [onClose]);
 
   const set = (k: keyof Form, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  const pickCat = (c: string) =>
-    setForm((f) => ({ ...f, cat: c, sub: CATS[c][0] }));
+  const subsOf = (c: string) => taxonomy.find((x) => x.name === c)?.subs ?? [];
+  const pickCat = (c: string) => setForm((f) => ({ ...f, cat: c, sub: subsOf(c)[0] ?? "" }));
+  // Nome da lista padrão → traduzido; nome criado pelo bar → como foi cadastrado.
+  const catLabel = (v: string) => (tp.has(`cat.${v}`) ? tp(`cat.${v}`) : v);
+  const subLabel = (v: string) => (tp.has(`sub.${v}`) ? tp(`sub.${v}`) : v);
 
   const onPickFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -159,6 +165,10 @@ export function ItemEditorModal({
 
   const save = () => {
     if (!form.name.trim()) return onToast(tp("toasts.nameRequired"));
+    // Categoria e subcategoria obrigatórias (e da lista do bar).
+    if (!form.cat || !form.sub || !subsOf(form.cat).includes(form.sub)) {
+      return onToast(tp("toasts.itemCategoryRequired"));
+    }
     // Só grupos com nome e ao menos uma opção nomeada vão pro backend.
     const cleanGroups = groups
       .map((g) => {
@@ -264,16 +274,16 @@ export function ItemEditorModal({
             <FieldDd
               label={t("category")}
               value={form.cat}
-              options={CN}
+              options={taxonomy.map((c) => c.name)}
               onChange={pickCat}
-              labelFor={(v) => tp(`cat.${v}`)}
+              labelFor={catLabel}
             />
             <FieldDd
               label={t("subcategory")}
               value={form.sub}
-              options={CATS[form.cat]}
+              options={subsOf(form.cat)}
               onChange={(v) => set("sub", v)}
-              labelFor={(v) => tp(`sub.${v}`)}
+              labelFor={subLabel}
             />
           </div>
 

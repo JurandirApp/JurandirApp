@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { effectiveTaxonomy, sortByTaxonomy } from "@/lib/domain/menu-taxonomy";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
@@ -92,6 +93,9 @@ export default async function PainelPage({
     listPanelPrintJobs(estId),
     getEstablishmentTunaStatus(estId),
   ]);
+  // Categorias do bar (salvas ou padrão + as que existem nos itens), na ordem do painel.
+  const taxonomy = effectiveTaxonomy(est.menuTaxonomy, dbMenu);
+
   return (
     <PanelApp
       now={now}
@@ -104,7 +108,8 @@ export default async function PainelPage({
       profile={toProfileForm(est)}
       images={{ cover: est.coverImg, logo: est.logoImg }}
       orders={dbOrders.map(toPanelOrder)}
-      menu={dbMenu.map(toPanelMenuItem)}
+      menu={sortByTaxonomy(dbMenu, taxonomy).map(toPanelMenuItem)}
+      taxonomy={taxonomy}
       waiters={dbWaiters}
       qrs={dbQrs.map(toPanelQr)}
       stats={dbStats.map(toMonthlyStatLite)}

@@ -11,7 +11,8 @@ import {
   type MenuItemPatch,
   type OptionGroupInput,
 } from "@/lib/db/menu";
-import { CATS } from "@/lib/data/panel";
+import { getMenuTaxonomy } from "@/lib/db/menu-taxonomy";
+import { taxKey, type Taxonomy } from "@/lib/domain/menu-taxonomy";
 import { McpUserError, type McpCtx } from "../context";
 import { guard, text } from "../result";
 import { photoLinkUrl, signPhotoLinkToken } from "../photo-link";
@@ -19,20 +20,18 @@ import { photoLinkUrl, signPhotoLinkToken } from "../photo-link";
 export const brl = (v: number) =>
   `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const CATEGORY_NAMES = Object.keys(CATS);
-const CATEGORY_HELP = Object.entries(CATS)
-  .map(([c, subs]) => `${c}: ${subs.join(", ")}`)
-  .join(" | ");
+/** "Categoria: sub1, sub2 | …" — a lista do bar, pra o assistente saber as opções. */
+const categoryHelp = (tax: Taxonomy) => tax.map((c) => `${c.name}: ${c.subs.join(", ")}`).join(" | ");
 
-/** Valida categoria/subcategoria contra a lista fixa; devolve a subcategoria final. */
-function resolveCategory(categoria: string, subcategoria?: string): string {
-  const subs = CATS[categoria];
-  if (!subs) throw new McpUserError(`Categoria "${categoria}" não existe. Use uma destas: ${CATEGORY_NAMES.join(", ")}.`);
-  if (!subcategoria) return subs[0];
-  if (!subs.includes(subcategoria)) {
-    throw new McpUserError(`Subcategoria "${subcategoria}" não existe em ${categoria}. Opções: ${subs.join(", ")}.`);
-  }
-  return subcategoria;
+/** Valida categoria/subcategoria contra a lista DO BAR (ignora maiúsculas e
+ *  acentos) e devolve a grafia oficial. Sem subcategoria, usa a primeira. */
+function resolveCategory(tax: Taxonomy, categoria: string, subcategoria?: string): [string, string] {
+  const c = tax.find((x) => taxKey(x.name) === taxKey(categoria));
+  if (!c) throw new McpUserError(`Categoria "${categoria}" não existe. Use uma destas: ${tax.map((x) => x.name).join(", ")}.`);
+  if (!subcategoria) return [c.name, c.subs[0]];
+  const s = c.subs.find((x) => taxKey(x) === taxKey(subcategoria));
+  if (!s) throw new McpUserError(`Subcategoria "${subcategoria}" não existe em ${c.name}. Opções: ${c.subs.join(", ")}.`);
+  return [c.name, s];
 }
 
 const groupSchema = z.object({
@@ -94,7 +93,7 @@ export function registerMenuTools(server: McpServer, ctx: McpCtx): void {
             `${items.length} de ${rows.length} itens.`,
             ...lines,
             "",
-            `Categorias e subcategorias permitidas: ${CATEGORY_HELP}`,
+            `Categorias e subcategorias permitidas: ${categoryHelp(await getMenuTaxonomy(est))}`,
           ].join("\n"),
         );
       }),
@@ -106,7 +105,7 @@ export function registerMenuTools(server: McpServer, ctx: McpCtx): void {
       title: "Criar itens no cardápio",
       description:
         "Cria até 100 itens de uma vez (ex.: lidos de uma foto do cardápio). SEM `confirmar` devolve só a prévia: mostre ao usuário e chame de novo com `confirmar: true` após o ok. " +
-        `Categorias/subcategorias permitidas: ${CATEGORY_HELP}. Sem subcategoria, usa a primeira da categoria.`,
+        "Use as categorias/subcategorias do cardápio do bar (a ferramenta de listar o cardápio mostra as permitidas). Sem subcategoria, usa a primeira da categoria.",
       inputSchema: {
         itens: z
           .array(
@@ -129,7 +128,11 @@ export function registerMenuTools(server: McpServer, ctx: McpCtx): void {
     },
     ({ itens, confirmar }) =>
       guard(async () => {
-        const resolved = itens.map((i) => ({ ...i, sub: resolveCategory(i.categoria, i.subcategoria) }));
+        const tax = await getMenuTaxonomy(est);
+        const resolved = itens.map((i) => {
+          const [categoria, sub] = resolveCategory(tax, i.categoria, i.subcategoria);
+          return { ...i, categoria, sub };
+        });
         if (!confirmar) {
           const existing = new Set((await listMenu(est)).map((r) => r.name.trim().toLowerCase()));
           const lines = resolved.map((i) => {
@@ -229,14 +232,16 @@ export function registerMenuTools(server: McpServer, ctx: McpCtx): void {
       guard(async () => {
         let category: string | undefined;
         let subcategory: string | undefined;
-        if (a.categoria) {
-          category = a.categoria;
-          subcategory = resolveCategory(a.categoria, a.subcategoria);
-        } else if (a.subcategoria) {
-          const cat = Object.entries(CATS).find(([, subs]) => subs.includes(a.subcategoria!))?.[0];
-          if (!cat) throw new McpUserError(`Subcategoria "${a.subcategoria}" não existe. Permitidas: ${CATEGORY_HELP}.`);
-          category = cat;
-          subcategory = a.subcategoria;
+        if (a.categoria || a.subcategoria) {
+          const tax = await getMenuTaxonomy(est);
+          if (a.categoria) {
+            [category, subcategory] = resolveCategory(tax, a.categoria, a.subcategoria);
+          } else {
+            const c = tax.find((x) => x.subs.some((s) => taxKey(s) === taxKey(a.subcategoria!)));
+            if (!c) throw new McpUserError(`Subcategoria "${a.subcategoria}" não existe. Permitidas: ${categoryHelp(tax)}.`);
+            category = c.name;
+            subcategory = c.subs.find((s) => taxKey(s) === taxKey(a.subcategoria!));
+          }
         }
         const patch: MenuItemPatch = {
           name: a.nome,

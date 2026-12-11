@@ -140,6 +140,9 @@ model Establishment {
   minOrderAmount         Decimal?            @db.Decimal(10, 2)
   minOrderMode           String              @default("warn")
   minOrderMessage        String?
+  // Categorias/subcategorias do cardápio do bar, ordenadas: [{ name, subs[] }]
+  // (ver lib/domain/menu-taxonomy.ts). null = lista padrão da plataforma.
+  menuTaxonomy           Json?
   // Personalização do display de mesa (QR): textos/opções — ver lib/domain/qr-tent.ts.
   qrTent                 Json?
   status                 EstablishmentStatus @default(ACTIVE)

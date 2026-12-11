@@ -1,4 +1,5 @@
 import { PUBLIC_READ_CACHE } from "@/lib/app/public-cache";
+import { customerMenu } from "@/lib/domain/menu-taxonomy";
 import { toAppEstablishment, toAppMenuItem } from "@/lib/app/adapters";
 import { getEstablishmentBySlug } from "@/lib/db/establishments";
 import { getPopularItemNames, listMenu } from "@/lib/db/menu";
@@ -53,6 +54,9 @@ export async function GET(
   const kitchen = kitchenConfigOf(est);
   const lang = labelLocale(new URL(req.url).searchParams.get("lang"));
   const now = new Date();
+  // Categorias do bar (ordem do painel) + itens em ordem alfabética dentro de
+  // cada subcategoria. `categories` só traz o que tem item ativo.
+  const { items: menuRows, categories } = customerMenu(menu.filter((m) => m.active), est.menuTaxonomy);
 
   return Response.json(
     {
@@ -60,9 +64,8 @@ export async function GET(
         ...toAppEstablishment({ ...est, tuna: tunaOf(est) }, now, lang),
         ...kitchenPublicFields(kitchen, now, lang),
       },
-      menu: menu
-        .filter((m) => m.active)
-        .map((m) => ({ ...toAppMenuItem(m), kitchen: isKitchenCategory(kitchen, m.category) })),
+      menu: menuRows.map((m) => ({ ...toAppMenuItem(m), kitchen: isKitchenCategory(kitchen, m.category) })),
+      categories,
       spots: spots.map((s) => s.label),
       // Opção "Pista/Bar" (retirada no balcão com QR) — só em bar, não praia.
       pickupSpot: !BEACH_TYPES.includes(est.type),

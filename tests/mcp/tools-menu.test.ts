@@ -13,6 +13,11 @@ const db = vi.hoisted(() => ({
   setItemOptionGroups: vi.fn(),
 }));
 vi.mock("@/lib/db/menu", () => db);
+// Lista de categorias do bar: a padrão da plataforma (sem banco no teste).
+vi.mock("@/lib/db/menu-taxonomy", async () => {
+  const { DEFAULT_TAXONOMY } = await import("@/lib/domain/menu-taxonomy");
+  return { getMenuTaxonomy: async () => DEFAULT_TAXONOMY };
+});
 
 import { registerMenuTools } from "@/lib/mcp/tools/menu";
 import { McpUserError, type McpCtx } from "@/lib/mcp/context";

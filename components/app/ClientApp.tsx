@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CATS, type AppEstablishment, type PayId } from "@/lib/data/app";
+import { type AppEstablishment, type PayId } from "@/lib/data/app";
+import type { Taxonomy } from "@/lib/domain/menu-taxonomy";
 import type { MenuItem } from "@/lib/data/panel";
 import { cartTotal, fees, type CartLine, type ClientOrder } from "@/lib/app/helpers";
 import { PIX_EXPIRES_MIN } from "@/lib/domain/pricing";
@@ -48,7 +49,6 @@ import {
   type WalletAttempt,
 } from "@/lib/app/wallet-outcome";
 
-const CAT0 = "Combos & Combinações";
 
 
 /** Erros de divisão que o servidor devolve (`split_<regra>`). */
@@ -63,6 +63,7 @@ const SPLIT_ERRORS = new Set([
 export function ClientApp({
   est,
   menu,
+  categories = [],
   beach,
   loc: loc0,
   spotFromQr = false,
@@ -78,6 +79,8 @@ export function ClientApp({
   menu: MenuItem[];
   beach: boolean;
   loc: string;
+  /** Categorias do bar com item, na ordem do painel (vem do servidor). */
+  categories?: Taxonomy;
   spotFromQr?: boolean;
   spots?: string[];
   popularNames?: string[];
@@ -128,17 +131,10 @@ export function ClientApp({
   const [cart, setCart] = useState<CartLine[]>([]);
   // Abre na primeira categoria/sub que TEM item — um cardápio novo pode não ter
   // combos, então não faz sentido abrir numa aba vazia.
-  const firstCat =
-    Object.keys(CATS).find((c) => menu.some((m) => m.cat === c)) ?? CAT0;
+  // `categories` já vem só com o que tem item, na ordem do bar.
+  const firstCat = categories[0]?.name ?? "";
   const [cat, setCat] = useState(firstCat);
-  const [sub, setSub] = useState(
-    () =>
-      (CATS[firstCat] ?? []).find((s) =>
-        menu.some((m) => m.cat === firstCat && m.sub === s),
-      ) ??
-      CATS[firstCat]?.[0] ??
-      "",
-  );
+  const [sub, setSub] = useState(() => categories[0]?.subs[0] ?? "");
   const [cartOpen, setCartOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [custName, setCustName] = useState("");
@@ -764,17 +760,12 @@ export function ClientApp({
       openCart: () => setCartOpen(true),
       closeCart: () => setCartOpen(false),
 
+      categories,
       cat,
       sub,
       pickCat: (c) => {
         setCat(c);
-        setSub(
-          (CATS[c] ?? []).find((s) =>
-            menu.some((m) => m.cat === c && m.sub === s),
-          ) ??
-            CATS[c]?.[0] ??
-            "",
-        );
+        setSub(categories.find((x) => x.name === c)?.subs[0] ?? "");
       },
       pickSub: setSub,
       query,
@@ -832,7 +823,7 @@ export function ClientApp({
       toastMsg,
     };
   }, [
-    est, wallets, beach, loc, spotFromQr, spots, popularNames, menu, step, cart, cartOpen, cat, sub, query, custName, note,
+    est, wallets, beach, loc, spotFromQr, spots, popularNames, menu, categories, step, cart, cartOpen, cat, sub, query, custName, note,
     mode, selPay, parc, people, paid, paying, myOrders, lastOrder, exp, toast,
     storageKey, pendingKey, t, kitchenOpen, kitchenLabel, kitchenClosesIn, preview, pushKey,
   ]);

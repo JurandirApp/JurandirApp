@@ -58,7 +58,12 @@ describe("GET /api/public/{slug} — cozinha", () => {
     const hours = [[{ o: "03:00", c: "03:01" }], [], [], [], [], [], []];
     m.getEst.mockResolvedValue({ ...EST, kitchenHours: hours, kitchenCategories: ["Alimentos"] });
     const body = await call();
-    expect(body.menu.map((x: { kitchen: boolean }) => x.kitchen)).toEqual([true, false]);
+    // A ordem segue a lista de categorias do bar (Bebidas antes de Alimentos no
+    // padrão) — confere por item, não pela posição.
+    const byName = Object.fromEntries(
+      body.menu.map((x: { name: string; kitchen: boolean }) => [x.name, x.kitchen]),
+    );
+    expect(byName).toEqual({ prato: true, chopp: false });
     expect(body.est.kitchenOpenNow).toBe(false);
     expect(body.est.kitchenNextOpenLabel).toMatch(/^Cozinha abre .* às 03:00$/);
     const en = await call("en");

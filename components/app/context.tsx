@@ -1,6 +1,7 @@
 "use client";
 
 import type { SplitPaymentBody } from "@/lib/app/split-editor";
+import type { Taxonomy } from "@/lib/domain/menu-taxonomy";
 
 import { createContext, useContext } from "react";
 import type { MenuItem } from "@/lib/data/panel";
@@ -59,6 +60,8 @@ export interface AppValue {
   closeCart: () => void;
 
   // Menu browsing
+  /** Categorias do bar com item, na ordem do painel. */
+  categories: Taxonomy;
   cat: string;
   sub: string;
   pickCat: (c: string) => void;

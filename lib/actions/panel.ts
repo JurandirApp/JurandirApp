@@ -19,6 +19,8 @@ import { listWaiterDeliveries } from "@/lib/db/waiter-report";
 import { buildWaiterReport, type WaiterReport } from "@/lib/domain/waiter-report";
 import { listPendingCalls, handleCall } from "@/lib/db/help";
 import { upsertMenuItem, deleteMenuItem, bulkAdjustPrices } from "@/lib/db/menu";
+import { MenuCategoryError, moveMenuItems, saveMenuTaxonomy } from "@/lib/db/menu-taxonomy";
+import type { Taxonomy, TaxonomyRenames } from "@/lib/domain/menu-taxonomy";
 import type { ItemChange } from "@/lib/pricing/bulk-adjust";
 import { createQrSpot, createQrSpotsBatch, deleteQrSpot } from "@/lib/db/qr";
 import { validateBatchLabels } from "@/lib/domain/qr-batch";
@@ -574,10 +576,56 @@ export async function upsertMenuItemAction(
   }
   const parsed = menuItemUpsertSchema.safeParse({ ...input, establishmentId: s.establishmentId });
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const row = await upsertMenuItem(parsed.data);
+  let row;
+  try {
+    row = await upsertMenuItem(parsed.data);
+  } catch (e) {
+    if (e instanceof MenuCategoryError) return { ok: false, error: e.code };
+    throw e;
+  }
   if (!row) return { ok: false, error: "forbidden" };
   revalidatePath("/painel");
   return { ok: true, item: toPanelMenuItem(row) };
+}
+
+/** Organizar categorias (painel → Cardápio): salva a lista ordenada do bar e
+ *  aplica as renomeações nos itens, cozinha e impressoras. Recusa remover
+ *  categoria/subcategoria que ainda tem item (`categoryInUse` + quais). */
+export async function saveMenuTaxonomyAction(
+  taxonomy: unknown,
+  renames: TaxonomyRenames,
+): Promise<{ ok: boolean; error?: string; pairs?: string[]; taxonomy?: Taxonomy }> {
+  const s = await requireEst();
+  const safe: TaxonomyRenames = {
+    categories: Array.isArray(renames?.categories) ? renames.categories.slice(0, 100) : [],
+    subcategories: Array.isArray(renames?.subcategories) ? renames.subcategories.slice(0, 400) : [],
+  };
+  try {
+    const saved = await saveMenuTaxonomy(s.establishmentId!, taxonomy, safe);
+    revalidatePath("/painel");
+    return { ok: true, taxonomy: saved };
+  } catch (e) {
+    if (e instanceof MenuCategoryError) return { ok: false, error: e.code, pairs: e.pairs };
+    throw e;
+  }
+}
+
+/** Mover em lote (painel → Cardápio): aplica categoria/subcategoria a vários itens. */
+export async function moveMenuItemsAction(
+  itemIds: string[],
+  category: string,
+  subcategory: string,
+): Promise<{ ok: boolean; error?: string; moved?: number }> {
+  const s = await requireEst();
+  if (!Array.isArray(itemIds) || itemIds.length === 0 || itemIds.length > 1000) return { ok: false, error: "invalid" };
+  try {
+    const moved = await moveMenuItems(s.establishmentId!, itemIds.map(String), String(category), String(subcategory));
+    revalidatePath("/painel");
+    return { ok: true, moved };
+  } catch (e) {
+    if (e instanceof MenuCategoryError) return { ok: false, error: e.code };
+    throw e;
+  }
 }
 
 export async function deleteMenuItemAction(dbId: string): Promise<void> {
