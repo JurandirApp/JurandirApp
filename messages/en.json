@@ -415,7 +415,10 @@
       "newItem": "New item",
       "adjustPrices": "Adjust prices",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "sortLabel": "Sort items",
+      "sortDefault": "Added",
+      "sortAz": "A-Z"
     },
     "bulkAdjust": {
       "title": "Bulk price adjustment",

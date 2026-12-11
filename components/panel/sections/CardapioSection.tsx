@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import { CATS, CAT_ICON, type MenuItem } from "@/lib/data/panel";
@@ -7,6 +8,40 @@ import { money } from "@/lib/panel/helpers";
 import { usePanel } from "../context";
 
 const CN = Object.keys(CATS);
+
+// Ordem da lista do painel ("default" = ordem de cadastro). Fica salva no
+// navegador; sem storage (aba anônima etc.) só não lembra.
+type MenuSort = "default" | "az";
+const SORT_KEY = "jur_panel_menu_sort";
+const sortListeners = new Set<() => void>();
+
+function readMenuSort(): MenuSort {
+  try {
+    return localStorage.getItem(SORT_KEY) === "az" ? "az" : "default";
+  } catch {
+    return "default";
+  }
+}
+
+function setMenuSort(v: MenuSort) {
+  try {
+    localStorage.setItem(SORT_KEY, v);
+  } catch {
+    /* sem storage: vale só até recarregar */
+  }
+  sortListeners.forEach((l) => l());
+}
+
+function useMenuSort(): MenuSort {
+  return useSyncExternalStore(
+    (l) => {
+      sortListeners.add(l);
+      return () => sortListeners.delete(l);
+    },
+    readMenuSort,
+    () => "default",
+  );
+}
 
 const pillStyle = (active: boolean) =>
   active
@@ -19,7 +54,13 @@ export function CardapioSection() {
   const t = useTranslations("panel.cardapio");
   const tcat = useTranslations("panel.cat");
 
-  const list = menuCat === "Todos" ? menu : menu.filter((i) => i.cat === menuCat);
+  const sort = useMenuSort();
+  const filtered = menuCat === "Todos" ? menu : menu.filter((i) => i.cat === menuCat);
+  // Só a visualização do painel — o cardápio do cliente não muda.
+  const list =
+    sort === "az"
+      ? [...filtered].sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true }))
+      : filtered;
   const countLabel =
     t("countItems", { count: list.length }) +
     (menuCat === "Todos" ? t("inMenu") : t("inCategory", { cat: tcat(menuCat) }));
@@ -63,6 +104,29 @@ export function CardapioSection() {
             <Icon name="add" size={16} />
             {t("newItem")}
           </button>
+        </div>
+      </div>
+
+      <div className="mb-3 flex justify-end">
+        <div className="flex items-center gap-1 rounded-full bg-white p-1" role="group" aria-label={t("sortLabel")}>
+          <Icon name="sort" size={15} className="ml-1.5 text-ink/40" />
+          {(
+            [
+              ["default", "sortDefault"],
+              ["az", "sortAz"],
+            ] as const
+          ).map(([id, key]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMenuSort(id)}
+              aria-pressed={sort === id}
+              className="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold"
+              style={sort === id ? { background: "#141821", color: "#EDD8A3" } : { color: "rgba(20,24,33,.6)" }}
+            >
+              {t(key)}
+            </button>
+          ))}
         </div>
       </div>
 
