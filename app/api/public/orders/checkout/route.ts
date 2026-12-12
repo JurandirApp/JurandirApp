@@ -1,5 +1,5 @@
 import { createOrder, getOrdersByIds } from "@/lib/db/orders";
-import { isClosedError, isMinOrderError } from "@/lib/domain/order-errors";
+import { isClosedError, isCouponError, isMinOrderError } from "@/lib/domain/order-errors";
 import { KitchenClosedError } from "@/lib/domain/kitchen";
 import { createCardCheckout } from "@/lib/db/payments";
 import { orderCreateSchema } from "@/lib/validation";
@@ -52,6 +52,10 @@ export async function POST(req: Request): Promise<Response> {
     }
     if (isMinOrderError(e)) {
       return Response.json({ ok: false, error: "minOrder" }, { status: 422, headers: CORS });
+    }
+    // Cupom inválido (errado, de outro dia, parceiro desativado) → 422 { error: "coupon" }.
+    if (isCouponError(e)) {
+      return Response.json({ ok: false, error: "coupon" }, { status: 422, headers: CORS });
     }
     if (e instanceof KitchenClosedError) {
       return Response.json({ ok: false, error: "kitchenClosed" }, { status: 409, headers: CORS });

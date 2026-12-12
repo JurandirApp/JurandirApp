@@ -88,6 +88,7 @@ type DbEst = DbEstPayments & {
   /** Horário semanal cru do banco (`Establishment.weeklyHours`). */
   weeklyHours?: unknown;
   minOrderEnabled: boolean; minOrderAmount: unknown; minOrderMode: string; minOrderMessage: string | null;
+  couponEnabled?: boolean;
 };
 
 /** `openNow` + `nextOpenLabel` (só quando fechado) — campos públicos do bar. */
@@ -116,6 +117,7 @@ export function toAppEstablishment(e: DbEst, now = new Date(), locale: string = 
     posto: e.posto ?? "",
     ...toAppPayments(e),
     minOrder: minOrderOf(e),
+    coupon: Boolean(e.couponEnabled),
     // Contato do cardápio = só WhatsApp (link wa.me). Sem WhatsApp cadastrado,
     // usa o telefone do bar; sem nenhum, o botão some (nada de número fictício).
     whatsapp: waLink(e.whatsapp) ?? waLink(e.phone) ?? "",
@@ -174,6 +176,7 @@ type DbOrder = {
   locationLabel?: string | null;
   establishment?: { waiterModuleEnabled: boolean; slug?: string } | null;
   createdAt: Date; subtotal: unknown; platformFee: unknown; serviceFee: unknown;
+  discount?: unknown; couponPartnerName?: string | null;
   items: {
     qty: number; name: string; unitPrice: unknown; options?: unknown;
     qtyReady?: number; qtyOutForDelivery?: number; qtyDelivered?: number;
@@ -237,8 +240,10 @@ export function toClientOrder(o: DbOrder): ClientOrder {
     total: num(o.subtotal),
     fee: num(o.platformFee),
     est: num(o.serviceFee),
-    // O que o cliente paga = subtotal + taxa do bar + comissão (bate com computeTotals).
-    grand: round2(num(o.subtotal) + num(o.serviceFee) + num(o.platformFee)),
+    // Cupom de parceiro: desconto no consumo (0 sem cupom).
+    ...(num(o.discount) > 0 ? { discount: num(o.discount), coupon: o.couponPartnerName ?? "" } : {}),
+    // O que o cliente paga = subtotal − desconto + taxa do bar + comissão (bate com totalsWithCoupon).
+    grand: round2(num(o.subtotal) - num(o.discount) + num(o.serviceFee) + num(o.platformFee)),
     note: o.note ?? "",
     name: o.customerName ?? "",
     status: STATUS[o.status] ?? "aguardando",

@@ -50,7 +50,11 @@ export type ClientOrder = {
   fee: number;
   /** Taxa de serviço do bar (parte do `grand`). */
   est: number;
-  /** O que o cliente paga de verdade = subtotal + taxa do bar + comissão. */
+  /** Desconto do cupom de parceiro no consumo (ausente sem cupom). */
+  discount?: number;
+  /** Parceiro do cupom usado. */
+  coupon?: string;
+  /** O que o cliente paga de verdade = subtotal − desconto + taxa do bar + comissão. */
   grand: number;
   note: string;
   name: string;

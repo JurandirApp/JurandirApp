@@ -61,6 +61,8 @@ export async function GET(req: Request): Promise<Response> {
     cover: e.coverImg ?? null,
     // Consumo mínimo por pedido (null = desligado) — aviso/bloqueio no cardápio.
     minOrder: minOrderOf(e),
+    // Cupom diário de parceiros ligado → o app mostra "Tenho um cupom".
+    coupon: Boolean(e.couponEnabled),
     ...toAppPayments({ ...e, tuna: tunaOf(e) }),
     // Filtro "O que vai ser hoje?" da Home: ex. ["beers", "portions"].
     kinds: menuKinds(menuByEst.get(e.id) ?? []),

@@ -15,13 +15,15 @@ import { SpotModal } from "../SpotModal";
 import { isPickupSpot } from "@/lib/domain/pickup-spot";
 import { ClosedConfirmModal, ClosedNotice } from "../ClosedNotice";
 import { WALLET_TOAST_MS } from "@/lib/app/wallet-outcome";
+import { totalsWithCoupon } from "@/lib/domain/coupon";
+import { CouponField } from "../CouponField";
 
 export function CheckoutScreen() {
   const {
     est, loc, spotFromQr, beach, menu, cart, addItem, decItem, removeItem, goMenu,
     note, setNote, mode, setMode, selPay, pickPay,
     paying, finish,
-    wallets, walletAttempt, payWithWallet, toastMsg, preview, kitchenOpen, kitchenLabel,
+    wallets, walletAttempt, payWithWallet, toastMsg, preview, kitchenOpen, kitchenLabel, coupon,
   } = useApp();
   const t = useTranslations("app");
   const tPay = useTranslations("app.pay");
@@ -31,7 +33,9 @@ export function CheckoutScreen() {
   const [payAfterSpot, setPayAfterSpot] = useState(false);
 
   const total = cartTotal(cart, menu);
-  const { fee, grand } = fees(total, est.platformFeePct, est.serviceFeePct);
+  // Cupom de parceiro: desconto só no consumo; as taxas saem do valor com desconto.
+  const { discount, net } = totalsWithCoupon(total, coupon?.pct ?? 0, 0, 0);
+  const { fee, grand } = fees(net, est.platformFeePct, est.serviceFeePct);
   // Consumo mínimo (base = itens): "block" trava o pagamento; "warn" só avisa.
   const minBlocked = minOrderBlocks(est.minOrder, total);
   const minBelow = belowMinOrder(est.minOrder, total);
@@ -210,6 +214,15 @@ export function CheckoutScreen() {
           </div>
         ))}
         <div className="mt-3 border-t border-[#f1f5f9] pt-3">
+          {discount > 0 && coupon && (
+            <div className="mb-1.5 flex flex-col gap-1.5">
+              <Row label={t("couponItems")} value={money(total)} />
+              <Row
+                label={t("couponLine", { partner: coupon.partner, pct: coupon.pct })}
+                value={`− ${money(discount)}`}
+              />
+            </div>
+          )}
           {fee > 0 && (
             <div className="mb-1.5 flex flex-col gap-1.5">
               {/* Subtotal = itens (+ taxa do garçom embutida, se houver). A "Taxa
@@ -233,6 +246,9 @@ export function CheckoutScreen() {
         <Icon name="add" size={17} />
         {t("keepAdding")}
       </button>
+
+      {/* Cupom diário de parceiro (só quando o bar liga). */}
+      {est.coupon && !preview && <CouponField />}
 
       {/* Dessert upsell */}
       {desserts.length > 0 && (

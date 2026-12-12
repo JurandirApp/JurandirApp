@@ -8,6 +8,8 @@ export type OrderForTicket = {
   note: string | null;
   createdAt: Date;
   subtotal: unknown;
+  discount?: unknown;
+  couponPartnerName?: string | null;
   platformFee: unknown;
   serviceFee: unknown;
   total: unknown;
@@ -32,6 +34,7 @@ export function orderToTicket(o: OrderForTicket): TicketData {
       options: optionLabels(i.options),
     })),
     subtotal: n(o.subtotal),
+    ...(n(o.discount) > 0 ? { discount: n(o.discount), coupon: o.couponPartnerName ?? "" } : {}),
     platformFee: n(o.platformFee),
     serviceFee: n(o.serviceFee),
     total: n(o.total),

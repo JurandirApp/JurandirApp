@@ -7,6 +7,9 @@ export type TicketData = {
   timeLabel: string;
   items: { qty: number; name: string; total: number; options?: string[] }[];
   subtotal: number;
+  /** Desconto do cupom de parceiro (ausente/0 = sem cupom). */
+  discount?: number;
+  coupon?: string;
   platformFee: number;
   serviceFee: number;
   total: number;
@@ -100,6 +103,7 @@ export function renderTicket(t: TicketData): Uint8Array {
   }
   b.line("-".repeat(WIDTH));
   b.line(row("Subtotal", brl(t.subtotal)));
+  if (t.discount && t.discount > 0) b.line(row("Cupom " + (t.coupon ?? ""), "-" + brl(t.discount)));
   b.line(row("Taxa Jurandir", brl(t.platformFee)));
   b.line(row("Taxa servico", brl(t.serviceFee)));
   b.raw(ESC, 0x45, 0x01); // bold on

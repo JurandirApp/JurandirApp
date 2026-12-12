@@ -128,6 +128,12 @@ export function DoneScreen() {
           </div>
         )}
 
+        {L.discount ? (
+          <div className="mt-3 flex justify-between border-t border-[#f1f5f9] pt-3 text-sm text-[#15803d]">
+            <span>{t("couponDone", { partner: L.coupon ?? "" })}</span>
+            <span>− {money(L.discount)}</span>
+          </div>
+        ) : null}
         {L.fee > 0 && (
           <div className="mt-3 flex flex-col gap-1 border-t border-[#f1f5f9] pt-3 text-sm text-[#64748b]">
             <div className="flex justify-between">

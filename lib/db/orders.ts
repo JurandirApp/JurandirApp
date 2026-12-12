@@ -2,7 +2,6 @@ import { Prisma, OrderStatus, type PaymentMethod } from "@prisma/client";
 import { prisma } from "./prisma";
 import {
   GATEWAY_FEE_PCT,
-  computeTotals,
   makeOrderCode,
   splitPlatformFee,
   splitShares,
@@ -17,8 +16,10 @@ import { priceItemsFromMenu } from "./order-pricing";
 import { newShareCode, planSplit } from "../domain/split-plan";
 import { OrderError } from "@/lib/domain/order-errors";
 import { minOrderBlocks, minOrderOf } from "@/lib/domain/min-order";
+import { totalsWithCoupon } from "@/lib/domain/coupon";
+import { resolveCoupon } from "./coupons";
 
-export { OrderError, isClosedError } from "@/lib/domain/order-errors";
+export { OrderError, isClosedError, isCouponError } from "@/lib/domain/order-errors";
 
 // Itens na ordem de criação: o `itemIndex` das partes (conta por item) aponta pra ela.
 const ORDER_INCLUDE = { items: { orderBy: { id: "asc" as const } }, payment: true, splitShares: true } as const;
@@ -48,8 +49,12 @@ export async function createOrder(input: OrderCreateInput) {
   // Consumo mínimo no modo "bloquear": recusa aqui também (o app/site já avisa
   // antes — isto garante a regra mesmo em app antigo ou chamada direta).
   if (minOrderBlocks(minOrderOf(est), subtotal)) throw new OrderError("minOrder");
-  const { platformFee, serviceFee, total } = computeTotals(
+  // Cupom de parceiro: desconto só no consumo; as taxas saem do valor com desconto.
+  const coupon = data.couponCode ? await resolveCoupon(est.id, data.couponCode) : null;
+  if (data.couponCode && !coupon) throw new OrderError("coupon");
+  const { discount, platformFee, serviceFee, total } = totalsWithCoupon(
     subtotal,
+    coupon?.pct ?? 0,
     est.platformFeePct,
     est.serviceFeePct,
   );
@@ -168,6 +173,10 @@ export async function createOrder(input: OrderCreateInput) {
       clientId: data.clientId ?? null,
       note: data.note ?? null,
       subtotal,
+      discount,
+      couponPartner: coupon ? { connect: { id: coupon.partnerId } } : undefined,
+      couponPartnerName: coupon?.partnerName ?? null,
+      couponCode: coupon?.code ?? null,
       platformFee,
       serviceFee,
       total,

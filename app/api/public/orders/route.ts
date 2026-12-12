@@ -1,5 +1,5 @@
 import { createOrder, getOrdersByIds, cancelPendingOrder } from "@/lib/db/orders";
-import { OrderError, isClosedError, isMinOrderError } from "@/lib/domain/order-errors";
+import { OrderError, isClosedError, isCouponError, isMinOrderError } from "@/lib/domain/order-errors";
 import { KitchenClosedError } from "@/lib/domain/kitchen";
 import { reconcileOrder } from "@/lib/db/payments";
 import { orderCreateSchema } from "@/lib/validation";
@@ -63,6 +63,10 @@ export async function POST(req: Request): Promise<Response> {
     // Abaixo do consumo mínimo (bar no modo "bloquear") → 422 { error: "minOrder" }.
     if (isMinOrderError(e)) {
       return Response.json({ error: "minOrder" }, { status: 422, headers: CORS });
+    }
+    // Cupom inválido (errado, de outro dia, parceiro desativado) → 422 { error: "coupon" }.
+    if (isCouponError(e)) {
+      return Response.json({ error: "coupon" }, { status: 422, headers: CORS });
     }
     // Plano de conta dividida inválido (soma, mínimo, itens…) → 422 com o código.
     if (e instanceof OrderError && e.code.startsWith("split_")) {
