@@ -7,6 +7,11 @@ const db = vi.hoisted(() => ({
   listPendingCalls: vi.fn(), handleCall: vi.fn(), helpFind: vi.fn(),
   getKitchenConfig: vi.fn(), saveKitchenConfig: vi.fn(),
 }));
+// Lista de categorias do bar: a padrão da plataforma (sem banco no teste).
+vi.mock("@/lib/db/menu-taxonomy", async () => {
+  const { DEFAULT_TAXONOMY } = await import("@/lib/domain/menu-taxonomy");
+  return { getMenuTaxonomy: async () => DEFAULT_TAXONOMY };
+});
 vi.mock("@/lib/db/help", () => ({ listPendingCalls: db.listPendingCalls, handleCall: db.handleCall }));
 vi.mock("@/lib/db/kitchen", () => ({ getKitchenConfig: db.getKitchenConfig, saveKitchenConfig: db.saveKitchenConfig }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: { helpRequest: { findFirst: db.helpFind } } }));

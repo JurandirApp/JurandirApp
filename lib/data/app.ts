@@ -10,6 +10,7 @@
 
 import type { MenuItem } from "@/lib/data/panel";
 import type { Routing } from "@/lib/payments/capabilities";
+import type { MinOrderConfig } from "@/lib/domain/min-order";
 
 export type PayId = "credito" | "debito" | "pix" | "usdc";
 
@@ -74,6 +75,10 @@ export type AppEstablishment = {
    *  carteira só vem quando ligado e cobrável. */
   gateways: Omit<Routing, "applePayDebit" | "googlePayDebit"> &
     Partial<Pick<Routing, "applePayDebit" | "googlePayDebit">>;
+  /** Consumo mínimo por pedido (null = desligado). mode "block" recusa abaixo do valor. */
+  minOrder: MinOrderConfig | null;
+  /** Cupom diário de parceiros ligado (mostra "Tenho um cupom" no checkout). */
+  coupon: boolean;
   whatsapp: string;
   instagram: { url: string; handle: string };
   phone: { tel: string; display: string };
@@ -113,6 +118,8 @@ export const APP_EST: AppEstablishment = {
     applePay: "PAGARME",
     googlePay: "PAGARME",
   },
+  minOrder: null,
+  coupon: false,
   whatsapp: "https://wa.me/5547999990000",
   instagram: { url: "https://instagram.com/quiosquedomar", handle: "@quiosquedomar" },
   phone: { tel: "4733445566", display: "(47) 3344-5566" },

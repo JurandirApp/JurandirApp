@@ -1,6 +1,7 @@
 "use client";
 
 import type { SplitPaymentBody } from "@/lib/app/split-editor";
+import type { Taxonomy } from "@/lib/domain/menu-taxonomy";
 
 import { createContext, useContext } from "react";
 import type { MenuItem } from "@/lib/data/panel";
@@ -59,6 +60,8 @@ export interface AppValue {
   closeCart: () => void;
 
   // Menu browsing
+  /** Categorias do bar com item, na ordem do painel. */
+  categories: Taxonomy;
   cat: string;
   sub: string;
   pickCat: (c: string) => void;
@@ -105,6 +108,12 @@ export interface AppValue {
    *  cobra. Resolve true se a folha deve fechar com sucesso; nunca rejeita. */
   payWithWallet: (attempt: WalletAttempt, walletType: WalletType, token: string) => Promise<boolean>;
 
+  /** Cupom de parceiro aplicado (null = sem cupom). */
+  coupon: AppliedCoupon | null;
+  /** Confere o código no servidor; true = aplicado. */
+  applyCoupon: (code: string) => Promise<boolean>;
+  clearCoupon: () => void;
+
   // Post-order
   myOrders: ClientOrder[];
   lastOrder: ClientOrder | null;
@@ -126,3 +135,6 @@ export function useApp(): AppValue {
   if (!ctx) throw new Error("useApp must be used within <ClientApp>");
   return ctx;
 }
+
+/** Cupom diário de parceiro aplicado no checkout. */
+export type AppliedCoupon = { code: string; pct: number; partner: string };

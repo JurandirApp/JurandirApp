@@ -6,6 +6,7 @@ import { saveKitchenConfig } from "@/lib/db/kitchen";
 import { normalizeQrTentConfig, type QrTentConfig } from "@/lib/domain/qr-tent";
 import { verifyPrintToken } from "@/lib/auth/print-link";
 import type { KitchenConfig } from "@/lib/domain/kitchen";
+import { parseMinOrderSettings, type MinOrderSettings } from "@/lib/domain/min-order";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
 import { getSession } from "@/lib/auth/session";
@@ -14,10 +15,12 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { deliverOrder } from "@/lib/db/orders";
 import { markItemReady, buildOrderTimeline } from "@/lib/db/delivery";
 import { upsertWaiter, deleteWaiter } from "@/lib/db/waiters";
-import { listWaiterDeliveries } from "@/lib/db/waiter-report";
-import { buildWaiterReport, type WaiterReport } from "@/lib/domain/waiter-report";
+import { loadWaiterReport } from "@/lib/db/waiter-report";
+import type { WaiterReport } from "@/lib/domain/waiter-report";
 import { listPendingCalls, handleCall } from "@/lib/db/help";
 import { upsertMenuItem, deleteMenuItem, bulkAdjustPrices } from "@/lib/db/menu";
+import { MenuCategoryError, moveMenuItems, saveMenuTaxonomy } from "@/lib/db/menu-taxonomy";
+import type { Taxonomy, TaxonomyRenames } from "@/lib/domain/menu-taxonomy";
 import type { ItemChange } from "@/lib/pricing/bulk-adjust";
 import { createQrSpot, createQrSpotsBatch, deleteQrSpot } from "@/lib/db/qr";
 import { validateBatchLabels } from "@/lib/domain/qr-batch";
@@ -119,13 +122,7 @@ export async function waiterReportAction(
   waiterId?: string | null,
 ): Promise<WaiterReport> {
   const s = await requireEst();
-  const est = await prisma.establishment.findUnique({
-    where: { id: s.establishmentId! },
-    select: { dayStartHour: true },
-  });
-  const range = periodRange(period, est?.dayStartHour ?? 0, Date.now());
-  const rows = await listWaiterDeliveries(s.establishmentId!, range);
-  return buildWaiterReport(rows, waiterId);
+  return loadWaiterReport(s.establishmentId!, period, waiterId);
 }
 
 /** Rastreio por mesa de um dia ("YYYY-MM-DD", fuso BR) — pedidos pagos agrupados
@@ -573,10 +570,56 @@ export async function upsertMenuItemAction(
   }
   const parsed = menuItemUpsertSchema.safeParse({ ...input, establishmentId: s.establishmentId });
   if (!parsed.success) return { ok: false, error: "invalid" };
-  const row = await upsertMenuItem(parsed.data);
+  let row;
+  try {
+    row = await upsertMenuItem(parsed.data);
+  } catch (e) {
+    if (e instanceof MenuCategoryError) return { ok: false, error: e.code };
+    throw e;
+  }
   if (!row) return { ok: false, error: "forbidden" };
   revalidatePath("/painel");
   return { ok: true, item: toPanelMenuItem(row) };
+}
+
+/** Organizar categorias (painel → Cardápio): salva a lista ordenada do bar e
+ *  aplica as renomeações nos itens, cozinha e impressoras. Recusa remover
+ *  categoria/subcategoria que ainda tem item (`categoryInUse` + quais). */
+export async function saveMenuTaxonomyAction(
+  taxonomy: unknown,
+  renames: TaxonomyRenames,
+): Promise<{ ok: boolean; error?: string; pairs?: string[]; taxonomy?: Taxonomy }> {
+  const s = await requireEst();
+  const safe: TaxonomyRenames = {
+    categories: Array.isArray(renames?.categories) ? renames.categories.slice(0, 100) : [],
+    subcategories: Array.isArray(renames?.subcategories) ? renames.subcategories.slice(0, 400) : [],
+  };
+  try {
+    const saved = await saveMenuTaxonomy(s.establishmentId!, taxonomy, safe);
+    revalidatePath("/painel");
+    return { ok: true, taxonomy: saved };
+  } catch (e) {
+    if (e instanceof MenuCategoryError) return { ok: false, error: e.code, pairs: e.pairs };
+    throw e;
+  }
+}
+
+/** Mover em lote (painel → Cardápio): aplica categoria/subcategoria a vários itens. */
+export async function moveMenuItemsAction(
+  itemIds: string[],
+  category: string,
+  subcategory: string,
+): Promise<{ ok: boolean; error?: string; moved?: number }> {
+  const s = await requireEst();
+  if (!Array.isArray(itemIds) || itemIds.length === 0 || itemIds.length > 1000) return { ok: false, error: "invalid" };
+  try {
+    const moved = await moveMenuItems(s.establishmentId!, itemIds.map(String), String(category), String(subcategory));
+    revalidatePath("/painel");
+    return { ok: true, moved };
+  } catch (e) {
+    if (e instanceof MenuCategoryError) return { ok: false, error: e.code };
+    throw e;
+  }
 }
 
 export async function deleteMenuItemAction(dbId: string): Promise<void> {
@@ -740,6 +783,27 @@ export async function saveKitchenConfigAction(
   const config = await saveKitchenConfig(s.establishmentId!, hours, categories);
   revalidatePath("/painel");
   return { ok: true, config };
+}
+
+/** Consumo mínimo por pedido (painel → Configurações): ligado/desligado, valor,
+ *  modo (só avisar | bloquear) e texto do aviso. Normaliza no servidor. */
+export async function saveMinOrderAction(
+  raw: unknown,
+): Promise<{ ok: boolean; settings?: MinOrderSettings }> {
+  const s = await requireEst();
+  const v = parseMinOrderSettings(raw);
+  if (!v) return { ok: false };
+  await prisma.establishment.update({
+    where: { id: s.establishmentId! },
+    data: {
+      minOrderEnabled: v.enabled,
+      minOrderAmount: v.amount,
+      minOrderMode: v.mode,
+      minOrderMessage: v.message,
+    },
+  });
+  revalidatePath("/painel");
+  return { ok: true, settings: v };
 }
 
 /** Personalização do display de mesa (QR) — painel → QR Codes → display.

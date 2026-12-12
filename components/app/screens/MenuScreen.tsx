@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/ui/Icon";
 import type { MenuItem } from "@/lib/data/panel";
 import { money } from "@/lib/panel/helpers";
-import { CATS, CAT_ICON } from "@/lib/data/app";
+import { minOrderText } from "@/lib/domain/min-order";
+import { CAT_ICON } from "@/lib/data/app";
 import { cartCount, cartTotal } from "@/lib/app/helpers";
 import { useApp } from "../context";
 import { ClosedNotice } from "../ClosedNotice";
@@ -19,6 +20,7 @@ export function MenuScreen() {
     menu,
     popularNames,
     cart,
+    categories,
     cat,
     sub,
     query,
@@ -64,12 +66,12 @@ export function MenuScreen() {
   const promos = menu.filter((m) => m.old && m.old > m.price);
 
   // Só categorias/subcategorias que têm item cadastrado — nada de aba vazia.
-  const availableCats = Object.keys(CATS).filter((c) =>
-    menu.some((m) => m.cat === c),
-  );
-  const availableSubs = (CATS[cat] ?? []).filter((s) =>
-    menu.some((m) => m.cat === cat && m.sub === s),
-  );
+  // Categorias do bar (ordem do painel) — o servidor já manda só as que têm item.
+  const availableCats = categories.map((c) => c.name);
+  const availableSubs = categories.find((c) => c.name === cat)?.subs ?? [];
+  // Nome da lista padrão → traduzido; nome criado pelo bar → como foi cadastrado.
+  const catLabel = (c: string) => (tCat.has(c) ? tCat(c) : c);
+  const subLabel = (s: string) => (tSub.has(s) ? tSub(s) : s);
 
   const total = cartTotal(cart, menu);
   const count = cartCount(cart);
@@ -302,8 +304,8 @@ export function MenuScreen() {
                         color: active ? "#EDD8A3" : "rgba(20,24,33,.7)",
                       }}
                     >
-                      <Icon name={CAT_ICON[c]} size={15} />
-                      {tCat(c)}
+                      <Icon name={CAT_ICON[c] ?? "restaurant_menu"} size={15} />
+                      {catLabel(c)}
                     </button>
                   );
                 })}
@@ -326,7 +328,7 @@ export function MenuScreen() {
                           : "1px solid rgba(20,24,33,.1)",
                       }}
                     >
-                      {tSub(s)}
+                      {subLabel(s)}
                     </button>
                   );
                 })}
@@ -339,6 +341,17 @@ export function MenuScreen() {
           <p className="m-0 px-4 pt-2 text-sm text-[#64748b] lg:px-0">
             {t("resultLabel", { count: list.length, q })}
           </p>
+        )}
+
+        {/* Consumo mínimo do bar (configurado no painel) — sempre visível no topo */}
+        {est.minOrder && (
+          <div
+            role="note"
+            className="mx-4 mb-3 mt-1 flex items-start gap-2.5 rounded-2xl bg-[#fff7ed] px-4 py-3 text-[#9a3412] lg:mx-0"
+          >
+            <Icon name="info" size={20} className="mt-px flex-shrink-0" />
+            <span className="text-[13px] font-semibold leading-[1.35]">{minOrderText(est.minOrder, money)}</span>
+          </div>
         )}
 
         {/* Cozinha fechada — aviso forte (não bloqueia: dá pra pedir e pagar) */}

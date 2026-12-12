@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { effectiveTaxonomy, sortByTaxonomy } from "@/lib/domain/menu-taxonomy";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
 import { getSession } from "@/lib/auth/session";
@@ -26,6 +27,7 @@ import {
 import { periodRange } from "@/lib/domain/period";
 import { normalizeWeekly } from "@/lib/domain/schedule";
 import { kitchenConfigOf } from "@/lib/domain/kitchen";
+import { minOrderSettingsOf } from "@/lib/domain/min-order";
 import { PanelApp } from "@/components/panel/PanelApp";
 
 export async function generateMetadata({
@@ -91,6 +93,9 @@ export default async function PainelPage({
     listPanelPrintJobs(estId),
     getEstablishmentTunaStatus(estId),
   ]);
+  // Categorias do bar (salvas ou padrão + as que existem nos itens), na ordem do painel.
+  const taxonomy = effectiveTaxonomy(est.menuTaxonomy, dbMenu);
+
   return (
     <PanelApp
       now={now}
@@ -99,10 +104,12 @@ export default async function PainelPage({
       dayStartSet={est.dayStartSet}
       weekly={normalizeWeekly(est.weeklyHours)}
       kitchen={kitchenConfigOf(est)}
+      minOrder={minOrderSettingsOf(est)}
       profile={toProfileForm(est)}
       images={{ cover: est.coverImg, logo: est.logoImg }}
       orders={dbOrders.map(toPanelOrder)}
-      menu={dbMenu.map(toPanelMenuItem)}
+      menu={sortByTaxonomy(dbMenu, taxonomy).map(toPanelMenuItem)}
+      taxonomy={taxonomy}
       waiters={dbWaiters}
       qrs={dbQrs.map(toPanelQr)}
       stats={dbStats.map(toMonthlyStatLite)}

@@ -134,6 +134,19 @@ model Establishment {
   // seguem). Vazio = cozinha sempre aberta (nunca bloqueia).
   kitchenHours           Json?
   kitchenCategories      String[]            @default([])
+  // Consumo mínimo por pedido (ver lib/domain/min-order.ts). mode: "warn" (só
+  // avisa) | "block" (recusa abaixo do mínimo). Base = soma dos itens.
+  minOrderEnabled        Boolean             @default(false)
+  minOrderAmount         Decimal?            @db.Decimal(10, 2)
+  minOrderMode           String              @default("warn")
+  minOrderMessage        String?
+  // Categorias/subcategorias do cardápio do bar, ordenadas: [{ name, subs[] }]
+  // (ver lib/domain/menu-taxonomy.ts). null = lista padrão da plataforma.
+  menuTaxonomy           Json?
+  // Cupom diário de parceiros (ver lib/domain/coupon.ts): liga/desliga e % de
+  // desconto no consumo (a taxa de serviço e a do Jurandir saem do valor com desconto).
+  couponEnabled          Boolean             @default(false)
+  couponPct              Decimal             @default(10) @db.Decimal(5, 2)
   // Personalização do display de mesa (QR): textos/opções — ver lib/domain/qr-tent.ts.
   qrTent                 Json?
   status                 EstablishmentStatus @default(ACTIVE)
@@ -227,6 +240,7 @@ model Establishment {
 
   users           User[]
   menuItems       MenuItem[]
+  couponPartners  CouponPartner[]
   qrSpots         QrSpot[]
   orders          Order[]
   searchEvents    SearchEvent[]
@@ -351,6 +365,13 @@ model Order {
   invoiceIssuedAt     DateTime?
   note                String?
   subtotal            Decimal       @db.Decimal(10, 2)
+  // Cupom de parceiro: desconto no consumo (subtotal = itens SEM desconto;
+  // total = subtotal − discount + serviceFee + platformFee).
+  discount            Decimal       @default(0) @db.Decimal(10, 2)
+  couponPartnerId     String?
+  couponPartner       CouponPartner? @relation(fields: [couponPartnerId], references: [id], onDelete: SetNull)
+  couponPartnerName   String?
+  couponCode          String?
   platformFee         Decimal       @db.Decimal(10, 2)
   serviceFee          Decimal       @db.Decimal(10, 2)
   total               Decimal       @db.Decimal(10, 2)
@@ -694,4 +715,21 @@ model McpAuditLog {
 
   @@index([connectionId, createdAt])
   @@index([establishmentId, createdAt])
+}
+
+/// Parceiro do cupom diário de um bar (ex.: Gave). Cada parceiro tem o SEU
+/// código, que vale só no dia operacional `codeDate` ("YYYY-MM-DD") e é trocado
+/// automaticamente no dia seguinte (ou na hora, pelo botão "gerar outro").
+model CouponPartner {
+  id              String        @id @default(cuid())
+  establishmentId String
+  establishment   Establishment @relation(fields: [establishmentId], references: [id], onDelete: Cascade)
+  name            String
+  code            String
+  codeDate        String
+  active          Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  orders          Order[]
+
+  @@index([establishmentId])
 }

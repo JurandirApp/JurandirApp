@@ -43,6 +43,8 @@ export const orderCreateSchema = z.object({
   customerDocument: z.string().optional(), // CPF do pagador (Pagar.me exige)
   clientId: z.string().optional(),
   note: z.string().max(200).optional(),
+  // Cupom diário de parceiro (um por pedido) — validado no servidor.
+  couponCode: z.string().trim().max(30).optional(),
   items: z.array(orderItemInput).min(1),
   payment: z.discriminatedUnion("kind", [
     z.object({

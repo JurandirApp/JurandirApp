@@ -6,6 +6,7 @@ import type { MonthlyStatLite } from "@/lib/admin/scale";
 import type { OrdersPeriod } from "@/lib/domain/period";
 import type { WeekSchedule } from "@/lib/domain/schedule";
 import type { PagarmeRecipientForm, TunaMerchantFormInput } from "@/lib/validation";
+import type { Taxonomy } from "@/lib/domain/menu-taxonomy";
 import type { RouteKey, Routing } from "@/lib/payments/capabilities";
 import type { orderTimelineAction } from "@/lib/actions/panel";
 
@@ -21,6 +22,7 @@ export type TabId =
   | "qrcodes"
   | "kpis"
   | "auditoria"
+  | "movimento"
   | "notas"
   | "ia"
   | "perfil"
@@ -86,6 +88,12 @@ export interface PanelValue {
   menuCat: string;
   setMenuCat: (c: string) => void;
   openEditor: (item: MenuItem | null) => void;
+  /** Categorias/subcategorias do bar, na ordem do cardápio. */
+  taxonomy: Taxonomy;
+  /** Abre "Organizar categorias". */
+  openCategories: () => void;
+  /** Move vários itens pra uma categoria/subcategoria. true = deu certo. */
+  moveItems: (ids: string[], category: string, subcategory: string) => Promise<boolean>;
   askDeleteItem: (item: MenuItem) => void;
   csvModel: () => void;
   csvImport: () => void;
@@ -221,6 +229,7 @@ export const TABS: [TabId, string][] = [
   ["qrcodes", "qr_code_2"],
   ["kpis", "trending_up"],
   ["auditoria", "receipt_long"],
+  ["movimento", "point_of_sale"],
   ["notas", "request_quote"],
   ["ia", "smart_toy"],
   ["perfil", "storefront"],

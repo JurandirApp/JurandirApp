@@ -1,5 +1,6 @@
 import { OrderStatus } from "@prisma/client";
 import { prisma } from "./prisma";
+import { resolveItemCategory } from "./menu-taxonomy";
 import { menuItemUpsertSchema, type BulkPriceAdjustInput, type MenuItemUpsertInput } from "../validation";
 import {
   computeAdjustment,
@@ -82,8 +83,13 @@ export async function getPopularItemNames(
 export async function upsertMenuItem(input: MenuItemUpsertInput) {
   const data = menuItemUpsertSchema.parse(input);
   const { id, establishmentId, oldPrice, measure, unit, optionGroups, ...rest } = data;
+  // Categoria/subcategoria na grafia da lista do bar (recusa fora dela, se o bar
+  // já organizou as categorias — MenuCategoryError).
+  const [category, subcategory] = await resolveItemCategory(establishmentId, rest.category, rest.subcategory);
   const scalar = {
     ...rest,
+    category,
+    subcategory,
     oldPrice: oldPrice ?? null,
     measure: measure ?? null,
     unit: unit ?? null,

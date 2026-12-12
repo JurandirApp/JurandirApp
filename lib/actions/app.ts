@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { createOrder, getOrdersByIds } from "@/lib/db/orders";
-import { isClosedError, OrderError } from "@/lib/domain/order-errors";
+import { isClosedError, isCouponError, isMinOrderError, OrderError } from "@/lib/domain/order-errors";
 import {
   createCardCheckout,
   reconcileOrder,
@@ -23,6 +23,7 @@ import type { CardPaymentResult, PaymentClientInfo } from "@/lib/payments/types"
 import { parseTunaThreeDs, sanitizeTunaBrowserInfo } from "@/lib/payments/tuna-3ds";
 import { KitchenClosedError } from "@/lib/domain/kitchen";
 import { getSession } from "@/lib/auth/session";
+import { resolveCoupon } from "@/lib/db/coupons";
 import { isStaffOf } from "@/lib/auth/preview";
 
 /** Quem chama tem sessão de estabelecimento/garçom DESTE bar (cookie do
@@ -79,6 +80,8 @@ export async function createOrderAction(
   } catch (e) {
     // "closed" = bar fechado agora (o site mostra o aviso).
     if (isClosedError(e)) return { ok: false, error: "closed" };
+    if (isMinOrderError(e)) return { ok: false, error: "minOrder" };
+    if (isCouponError(e)) return { ok: false, error: "coupon" };
     // Item que não bate com o cardápio (mudou/pausou) — o site pede pra atualizar.
     if (e instanceof OrderError && e.code === "itemUnavailable") return { ok: false, error: e.code };
     // Divisão inválida (soma/mínimo/itens) — o site mostra a regra.
@@ -114,9 +117,13 @@ export async function payCardAction(
       status: "failed",
       ...(isClosedError(e)
         ? { detail: "closed" }
-        : e instanceof KitchenClosedError
-          ? { detail: e.code }
-          : {}),
+        : isMinOrderError(e)
+          ? { detail: "minOrder" }
+          : isCouponError(e)
+            ? { detail: "coupon" }
+            : e instanceof KitchenClosedError
+            ? { detail: e.code }
+            : {}),
     };
   }
 }
@@ -137,6 +144,8 @@ export async function createWalletOrderAction(
     return { ok: true, order: toClientOrder(created) };
   } catch (e) {
     if (isClosedError(e)) return { ok: false, error: "closed" };
+    if (isMinOrderError(e)) return { ok: false, error: "minOrder" };
+    if (isCouponError(e)) return { ok: false, error: "coupon" };
     return { ok: false, error: e instanceof KitchenClosedError ? e.code : "failed" };
   }
 }
@@ -322,4 +331,14 @@ export async function getMyOrdersAction(ids: string[]): Promise<ClientOrder[]> {
     rows = await getOrdersByIds(ids);
   }
   return rows.map(toClientOrder);
+}
+
+/** Site: confere o cupom digitado no checkout (o pedido revalida no servidor). */
+export async function checkCouponAction(
+  establishmentId: string,
+  code: string,
+): Promise<{ ok: true; code: string; pct: number; partner: string } | { ok: false }> {
+  if (typeof establishmentId !== "string" || typeof code !== "string") return { ok: false };
+  const c = await resolveCoupon(establishmentId, code).catch(() => null);
+  return c ? { ok: true, code: c.code, pct: c.pct, partner: c.partnerName } : { ok: false };
 }

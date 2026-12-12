@@ -2,12 +2,11 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { getKitchenConfig, saveKitchenConfig } from "@/lib/db/kitchen";
 import { kitchenConfigured, kitchenNextOpen, kitchenOpenNow } from "@/lib/domain/kitchen";
-import { CATS } from "@/lib/data/panel";
+import { canonicalCategories } from "../categories";
 import { McpUserError, type McpCtx } from "../context";
 import { guard, text } from "../result";
 import { parseWeekArg, weekArgSchema, weekText } from "../week-arg";
 
-const CATEGORY_NAMES = Object.keys(CATS);
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 export function registerKitchenTools(server: McpServer, ctx: McpCtx): void {
@@ -46,7 +45,7 @@ export function registerKitchenTools(server: McpServer, ctx: McpCtx): void {
     "cozinha_configurar",
     {
       title: "Configurar horário da cozinha",
-      description: `Define o horário da cozinha (semana inteira; dia omitido = fechado) e/ou as categorias que são da cozinha (${CATEGORY_NAMES.join(", ")}). Não existe "fechar agora": para fechar mais cedo, ajuste o horário do dia. ATENÇÃO: semana sem nenhum horário (ou sem categorias) = cozinha SEMPRE ABERTA — não dá para fechar a semana toda por aqui; para fechar um dia, omita só aquele dia.`,
+      description: `Define o horário da cozinha (semana inteira; dia omitido = fechado) e/ou as categorias que são da cozinha (as do cardápio do bar). Não existe "fechar agora": para fechar mais cedo, ajuste o horário do dia. ATENÇÃO: semana sem nenhum horário (ou sem categorias) = cozinha SEMPRE ABERTA — não dá para fechar a semana toda por aqui; para fechar um dia, omita só aquele dia.`,
       inputSchema: {
         horario: weekArgSchema.optional(),
         categorias: z.array(z.string()).max(20).optional(),
@@ -55,8 +54,8 @@ export function registerKitchenTools(server: McpServer, ctx: McpCtx): void {
     ({ horario, categorias }) =>
       guard(async () => {
         if (!horario && !categorias) throw new McpUserError("Informe horario e/ou categorias.");
-        const bad = (categorias ?? []).filter((c) => !CATEGORY_NAMES.includes(c));
-        if (bad.length) throw new McpUserError(`Categoria inválida: ${bad.join(", ")}. Use: ${CATEGORY_NAMES.join(", ")}.`);
+        // Categorias do cardápio do bar (grafia oficial; recusa as desconhecidas).
+        if (categorias) categorias = await canonicalCategories(est, categorias);
         const hours = horario ? parseWeekArg(horario) : undefined;
         const cur = await getKitchenConfig(est);
         if (!cur) throw new McpUserError("Estabelecimento não encontrado.");

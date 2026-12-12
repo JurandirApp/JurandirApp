@@ -7,6 +7,11 @@ const db = vi.hoisted(() => ({
   printStats: vi.fn(), findEstPrinter: vi.fn(), configurePrinter: vi.fn(), setAutoPrint: vi.fn(),
   findEstOrder: vi.fn(), countActivePrinters: vi.fn(), enqueueOrderReprint: vi.fn(), enqueueTestJob: vi.fn(), estFind: vi.fn(),
 }));
+// Lista de categorias do bar: a padrão da plataforma (sem banco no teste).
+vi.mock("@/lib/db/menu-taxonomy", async () => {
+  const { DEFAULT_TAXONOMY } = await import("@/lib/domain/menu-taxonomy");
+  return { getMenuTaxonomy: async () => DEFAULT_TAXONOMY };
+});
 vi.mock("@/lib/db/mcp-ops", () => ({
   printStats: db.printStats, findEstPrinter: db.findEstPrinter, configurePrinter: db.configurePrinter,
   setAutoPrint: db.setAutoPrint, findEstOrder: db.findEstOrder, countActivePrinters: db.countActivePrinters,

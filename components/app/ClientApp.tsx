@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { CATS, type AppEstablishment, type PayId } from "@/lib/data/app";
+import { type AppEstablishment, type PayId } from "@/lib/data/app";
+import type { Taxonomy } from "@/lib/domain/menu-taxonomy";
 import type { MenuItem } from "@/lib/data/panel";
 import { cartTotal, fees, type CartLine, type ClientOrder } from "@/lib/app/helpers";
+import { totalsWithCoupon } from "@/lib/domain/coupon";
+import type { AppliedCoupon } from "./context";
 import { PIX_EXPIRES_MIN } from "@/lib/domain/pricing";
 import { appToEnum } from "@/lib/app/adapters";
 import type { SplitPaymentBody } from "@/lib/app/split-editor";
@@ -17,6 +20,7 @@ import {
 } from "@/lib/domain/kitchen";
 import {
   chargeWalletAction,
+  checkCouponAction,
   createOrderAction,
   createWalletOrderAction,
   getMyOrdersAction,
@@ -48,7 +52,6 @@ import {
   type WalletAttempt,
 } from "@/lib/app/wallet-outcome";
 
-const CAT0 = "Combos & Combinações";
 
 
 /** Erros de divisão que o servidor devolve (`split_<regra>`). */
@@ -63,6 +66,7 @@ const SPLIT_ERRORS = new Set([
 export function ClientApp({
   est,
   menu,
+  categories = [],
   beach,
   loc: loc0,
   spotFromQr = false,
@@ -78,6 +82,8 @@ export function ClientApp({
   menu: MenuItem[];
   beach: boolean;
   loc: string;
+  /** Categorias do bar com item, na ordem do painel (vem do servidor). */
+  categories?: Taxonomy;
   spotFromQr?: boolean;
   spots?: string[];
   popularNames?: string[];
@@ -128,21 +134,16 @@ export function ClientApp({
   const [cart, setCart] = useState<CartLine[]>([]);
   // Abre na primeira categoria/sub que TEM item — um cardápio novo pode não ter
   // combos, então não faz sentido abrir numa aba vazia.
-  const firstCat =
-    Object.keys(CATS).find((c) => menu.some((m) => m.cat === c)) ?? CAT0;
+  // `categories` já vem só com o que tem item, na ordem do bar.
+  const firstCat = categories[0]?.name ?? "";
   const [cat, setCat] = useState(firstCat);
-  const [sub, setSub] = useState(
-    () =>
-      (CATS[firstCat] ?? []).find((s) =>
-        menu.some((m) => m.cat === firstCat && m.sub === s),
-      ) ??
-      CATS[firstCat]?.[0] ??
-      "",
-  );
+  const [sub, setSub] = useState(() => categories[0]?.subs[0] ?? "");
   const [cartOpen, setCartOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [custName, setCustName] = useState("");
   const [note, setNote] = useState("");
+  // Cupom de parceiro aplicado no checkout (conferido no servidor).
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   // Guarda-sol/mesa: se veio de um QR (?local=), usa o valor da URL. Se chegou
   // pela landing, começa vazio — o cliente escolhe no checkout, antes de pedir.
   const [loc, setLoc] = useState(spotFromQr ? loc0 : "");
@@ -460,6 +461,9 @@ export function ClientApp({
       return preview;
     };
 
+    // Consumo com o desconto do cupom (o que entra na conta das taxas).
+    const netOf = (s: number) => totalsWithCoupon(s, coupon?.pct ?? 0, 0, 0).net;
+
     const finish = (split: SplitPaymentBody | null, locOverride?: string) => {
       if (previewBlocked()) return;
       const where = locOverride || loc;
@@ -478,7 +482,7 @@ export function ClientApp({
           : null;
       if (tunaMethod) {
         if (!items.length) return;
-        const { grand } = fees(cartTotal(cart, menu), est.platformFeePct, est.serviceFeePct);
+        const { grand } = fees(netOf(cartTotal(cart, menu)), est.platformFeePct, est.serviceFeePct);
         setTunaPay({
           method: tunaMethod,
           amount: grand,
@@ -488,6 +492,7 @@ export function ClientApp({
             posto: beach ? est.posto : undefined,
             customerName: custName.trim() || undefined,
             note: note.trim() || undefined,
+            couponCode: coupon?.code,
             items,
             // Tuna cobra à vista (1 parcela) no site.
             payment: { kind: "full", method: appToEnum(tunaMethod), installments: 1 },
@@ -512,6 +517,7 @@ export function ClientApp({
           posto: beach ? est.posto : undefined,
           customerName: custName.trim() || undefined,
           note: note.trim() || undefined,
+          couponCode: coupon?.code,
           items,
           payment,
         });
@@ -526,6 +532,10 @@ export function ClientApp({
                   ? t("previewPayDisabled")
                   : r.error === "itemUnavailable"
                     ? t("itemUnavailable")
+                  : r.error === "minOrder"
+                    ? t("minOrderRejected")
+                  : r.error === "coupon"
+                    ? t("couponRejected")
                   : r.error && SPLIT_ERRORS.has(r.error)
                     ? t(`split.err.${r.error.slice("split_".length)}`)
                     : t("orderError"),
@@ -565,6 +575,7 @@ export function ClientApp({
         setPeople(2);
         setPaid([null, null]);
         setNote("");
+        setCoupon(null);
         setStep("done");
       })();
     };
@@ -581,10 +592,11 @@ export function ClientApp({
         posto: beach ? est.posto : undefined,
         customerName: custName.trim() || undefined,
         note: note.trim() || undefined,
+        couponCode: coupon?.code,
         items,
         payment: { kind: "full", method: appToEnum(selPay!), installments: 1 },
       };
-      const { grand } = fees(cartTotal(cart, menu), est.platformFeePct, est.serviceFeePct);
+      const { grand } = fees(netOf(cartTotal(cart, menu)), est.platformFeePct, est.serviceFeePct);
       setCardPay({ input, amount: grand });
     };
 
@@ -606,10 +618,11 @@ export function ClientApp({
           posto: beach ? est.posto : undefined,
           customerName: custName.trim() || undefined,
           note: note.trim() || undefined,
+          couponCode: coupon?.code,
           items,
           payment: { kind: "full", method: "CREDIT", installments: 1 },
         },
-        amount: fees(subtotal, est.platformFeePct, est.serviceFeePct).grand,
+        amount: fees(netOf(subtotal), est.platformFeePct, est.serviceFeePct).grand,
       };
     };
 
@@ -688,6 +701,7 @@ export function ClientApp({
           setPeople(2);
           setPaid([null, null]);
           setNote("");
+          setCoupon(null);
         }
         // pending → "Aguardando pagamento"; o polling confirma.
         setStep("done");
@@ -762,17 +776,12 @@ export function ClientApp({
       openCart: () => setCartOpen(true),
       closeCart: () => setCartOpen(false),
 
+      categories,
       cat,
       sub,
       pickCat: (c) => {
         setCat(c);
-        setSub(
-          (CATS[c] ?? []).find((s) =>
-            menu.some((m) => m.cat === c && m.sub === s),
-          ) ??
-            CATS[c]?.[0] ??
-            "",
-        );
+        setSub(categories.find((x) => x.name === c)?.subs[0] ?? "");
       },
       pickSub: setSub,
       query,
@@ -828,11 +837,19 @@ export function ClientApp({
 
       toast,
       toastMsg,
+
+      coupon,
+      applyCoupon: async (code) => {
+        const r = await checkCouponAction(est.id, code).catch(() => ({ ok: false as const }));
+        if (r.ok) setCoupon({ code: r.code, pct: r.pct, partner: r.partner });
+        return r.ok;
+      },
+      clearCoupon: () => setCoupon(null),
     };
   }, [
-    est, wallets, beach, loc, spotFromQr, spots, popularNames, menu, step, cart, cartOpen, cat, sub, query, custName, note,
+    est, wallets, beach, loc, spotFromQr, spots, popularNames, menu, categories, step, cart, cartOpen, cat, sub, query, custName, note,
     mode, selPay, parc, people, paid, paying, myOrders, lastOrder, exp, toast,
-    storageKey, pendingKey, t, kitchenOpen, kitchenLabel, kitchenClosesIn, preview, pushKey,
+    storageKey, pendingKey, t, kitchenOpen, coupon, kitchenLabel, kitchenClosesIn, preview, pushKey,
   ]);
 
   return (
@@ -887,6 +904,7 @@ export function ClientApp({
                 setPeople(2);
                 setPaid([null, null]);
                 setNote("");
+                setCoupon(null);
                 setCardPay(null);
                 setStep("done");
               }}
@@ -937,6 +955,7 @@ export function ClientApp({
                 setPeople(2);
                 setPaid([null, null]);
                 setNote("");
+                setCoupon(null);
                 setTunaPay(null);
                 setStep("done");
               }}
