@@ -518,7 +518,17 @@
       "colValue": "Value",
       "reportEmpty": "No waiter deliveries in this period.",
       "reportError": "Couldn't load performance.",
-      "reportHint": "Counts deliveries made by waiters in the app, by delivery time. Value is the sum of items each waiter delivered (no service fee). Pickups confirmed at the counter are not included. Tap a waiter to see only them."
+      "reportHint": "Counts deliveries made by waiters in the app, by delivery time. Total sold is the sum of items each waiter delivered; the service fee is the order's fee, split in proportion to what each waiter delivered. Pickups confirmed at the counter are not included. Tap a waiter to see only them.",
+      "statFee": "Service fee total",
+      "colFee": "Fee",
+      "colSold": "Total sold",
+      "totalRow": "Grand total",
+      "download": "Download spreadsheet",
+      "printPdf": "Print / PDF",
+      "printTitle": "Waiter report (service fee)",
+      "print": "Print / save PDF",
+      "back": "Back to panel",
+      "period": "Period"
     },
     "editor": {
       "titleNew": "New item",

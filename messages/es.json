@@ -460,7 +460,17 @@
       "colValue": "Valor",
       "reportEmpty": "Ninguna entrega de meseros en este período.",
       "reportError": "No se pudo cargar el desempeño.",
-      "reportHint": "Cuenta las entregas hechas por los meseros en la app, por hora de entrega. El valor es la suma de los ítems que cada mesero entregó (sin tasa de servicio). Los retiros confirmados en el mostrador no se incluyen. Toca un mesero para ver solo a él."
+      "reportHint": "Cuenta las entregas hechas por los meseros en la app, por hora de entrega. El total vendido es la suma de los ítems que cada mesero entregó; el 10% es la tasa de servicio del pedido, dividida en proporción a lo que entregó cada mesero. Los retiros confirmados en el mostrador no se incluyen. Toca un mesero para ver solo a él.",
+      "statFee": "Total del 10%",
+      "colFee": "10%",
+      "colSold": "Total vendido",
+      "totalRow": "Total general",
+      "download": "Descargar planilla",
+      "printPdf": "Imprimir / PDF",
+      "printTitle": "Informe de meseros (10%)",
+      "print": "Imprimir / guardar PDF",
+      "back": "Volver al panel",
+      "period": "Período"
     },
     "editor": {
       "titleNew": "Nuevo artículo",

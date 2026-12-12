@@ -170,10 +170,11 @@ export function brDateTime(d: Date): { date: string; time: string } {
   };
 }
 
-const brMoney = (n: number) => n.toFixed(2).replace(".", ",");
+/** "1234,50" — número com vírgula (planilha brasileira). */
+export const brMoney = (n: number) => n.toFixed(2).replace(".", ",");
 
 /** Campo de CSV: neutraliza fórmula (=,+,-,@) e põe aspas quando precisa. */
-function cell(v: string | number): string {
+export function cell(v: string | number): string {
   let s = String(v);
   if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

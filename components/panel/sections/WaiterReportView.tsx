@@ -6,6 +6,7 @@ import { Dropdown } from "@/components/ui/Dropdown";
 import { Icon } from "@/components/ui/Icon";
 import { waiterReportAction } from "@/lib/actions/panel";
 import type { OrdersPeriod } from "@/lib/domain/period";
+import { periodToQuery } from "@/lib/domain/report-period";
 import type { WaiterReport } from "@/lib/domain/waiter-report";
 import { money } from "@/lib/panel/helpers";
 import { usePanel } from "../context";
@@ -58,6 +59,8 @@ export function WaiterReportView() {
   ];
   const selected = options.find((o) => o.value === waiterId) ?? options[0];
   const all = waiterId === ALL;
+  const qs = periodToQuery(period) + (all ? "" : `&garcom=${encodeURIComponent(waiterId)}`);
+  const hasData = Boolean(report && report.totals.orders > 0);
 
   return (
     <div>
@@ -83,11 +86,33 @@ export function WaiterReportView() {
       />
 
       <div className={loading ? "opacity-50 transition-opacity" : "transition-opacity"} aria-busy={loading}>
-        <div className="mb-4 grid grid-cols-3 gap-2">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat icon="table_restaurant" label={t("statTables")} value={String(report?.totals.tables ?? 0)} />
           <Stat icon="room_service" label={t("statOrders")} value={String(report?.totals.orders ?? 0)} />
           <Stat icon="payments" label={t("statValue")} value={money(report?.totals.value ?? 0)} />
+          <Stat icon="volunteer_activism" label={t("statFee")} value={money(report?.totals.serviceFee ?? 0)} />
         </div>
+
+        {hasData && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            <a
+              href={`/api/painel/garcons?${qs}`}
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-ink/10 bg-white px-3 py-2 text-sm font-semibold text-ink/80 no-underline"
+            >
+              <Icon name="download" size={16} />
+              {t("download")}
+            </a>
+            <a
+              href={`/painel/garcons?${qs}`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-1.5 rounded-xl border-2 border-ink/10 bg-white px-3 py-2 text-sm font-semibold text-ink/80 no-underline"
+            >
+              <Icon name="print" size={16} />
+              {t("printPdf")}
+            </a>
+          </div>
+        )}
 
         {report && report.totals.orders === 0 ? (
           <div className="rounded-xl border-2 border-dashed border-ink/15 p-6 text-center text-sm text-ink/50">
@@ -98,14 +123,24 @@ export function WaiterReportView() {
             <>
               {all && (
                 <Block title={t("byWaiter")}>
-                  <Row head cells={[t("colWaiter"), t("colTables"), t("colOrders"), t("colValue")]} />
+                  <Row head cells={[t("colWaiter"), t("colTables"), t("colOrders"), t("colValue"), t("colFee")]} />
                   {report.byWaiter.map((w) => (
                     <Row
                       key={w.id}
                       onClick={() => setWaiterId(w.id)}
-                      cells={[w.name, String(w.tables), String(w.orders), money(w.value)]}
+                      cells={[w.name, String(w.tables), String(w.orders), money(w.value), money(w.serviceFee)]}
                     />
                   ))}
+                  <Row
+                    total
+                    cells={[
+                      t("totalRow"),
+                      String(report.totals.tables),
+                      String(report.totals.orders),
+                      money(report.totals.value),
+                      money(report.totals.serviceFee),
+                    ]}
+                  />
                 </Block>
               )}
               <Block title={t("byTable")}>
@@ -152,18 +187,22 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 function Row({
   cells,
   head = false,
+  total = false,
   sub,
   onClick,
 }: {
   cells: string[];
   head?: boolean;
+  total?: boolean;
   sub?: string;
   onClick?: () => void;
 }) {
   const [first, ...rest] = cells;
   const cls = head
     ? "text-[11px] font-semibold uppercase tracking-wide text-ink/40"
-    : "text-sm text-ink/80";
+    : total
+      ? "border-t-2 border-ink/15 text-sm font-extrabold text-ink"
+      : "text-sm text-ink/80";
   const content = (
     <>
       <span className="min-w-0 flex-1 text-left">

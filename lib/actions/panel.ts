@@ -15,8 +15,8 @@ import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { deliverOrder } from "@/lib/db/orders";
 import { markItemReady, buildOrderTimeline } from "@/lib/db/delivery";
 import { upsertWaiter, deleteWaiter } from "@/lib/db/waiters";
-import { listWaiterDeliveries } from "@/lib/db/waiter-report";
-import { buildWaiterReport, type WaiterReport } from "@/lib/domain/waiter-report";
+import { loadWaiterReport } from "@/lib/db/waiter-report";
+import type { WaiterReport } from "@/lib/domain/waiter-report";
 import { listPendingCalls, handleCall } from "@/lib/db/help";
 import { upsertMenuItem, deleteMenuItem, bulkAdjustPrices } from "@/lib/db/menu";
 import { MenuCategoryError, moveMenuItems, saveMenuTaxonomy } from "@/lib/db/menu-taxonomy";
@@ -122,13 +122,7 @@ export async function waiterReportAction(
   waiterId?: string | null,
 ): Promise<WaiterReport> {
   const s = await requireEst();
-  const est = await prisma.establishment.findUnique({
-    where: { id: s.establishmentId! },
-    select: { dayStartHour: true },
-  });
-  const range = periodRange(period, est?.dayStartHour ?? 0, Date.now());
-  const rows = await listWaiterDeliveries(s.establishmentId!, range);
-  return buildWaiterReport(rows, waiterId);
+  return loadWaiterReport(s.establishmentId!, period, waiterId);
 }
 
 /** Rastreio por mesa de um dia ("YYYY-MM-DD", fuso BR) — pedidos pagos agrupados

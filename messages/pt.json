@@ -518,7 +518,17 @@
       "colValue": "Valor",
       "reportEmpty": "Nenhuma entrega de garçom neste período.",
       "reportError": "Não foi possível carregar o desempenho.",
-      "reportHint": "Conta as entregas feitas pelos garçons no app, pela hora da entrega. O valor é a soma dos itens que cada garçom entregou (sem taxa de serviço). Retiradas confirmadas no balcão não entram. Toque num garçom para ver só ele."
+      "reportHint": "Conta as entregas feitas pelos garçons no app, pela hora da entrega. O valor vendido é a soma dos itens que cada garçom entregou; os 10% são a taxa de serviço do pedido, dividida na proporção do que cada garçom entregou. Retiradas confirmadas no balcão não entram. Toque num garçom para ver só ele.",
+      "statFee": "Total dos 10%",
+      "colFee": "10%",
+      "colSold": "Total vendido",
+      "totalRow": "Total geral",
+      "download": "Baixar planilha",
+      "printPdf": "Imprimir / PDF",
+      "printTitle": "Relatório dos garçons (10%)",
+      "print": "Imprimir / salvar PDF",
+      "back": "Voltar ao painel",
+      "period": "Período"
     },
     "editor": {
       "titleNew": "Novo item",
