@@ -30,3 +30,10 @@ export function periodLabelPt(p: OrdersPeriod): string {
 export function periodFileTag(p: OrdersPeriod): string {
   return p.kind === "custom" ? (p.from === p.to ? p.from : `${p.from}-a-${p.to}`) : p.kind;
 }
+
+/** Data ("YYYY-MM-DD", Brasília) do dia operacional em curso — antes da virada
+ *  (`dayStartHour`) ainda conta como o dia anterior. */
+export function operationalToday(nowMs: number, dayStartHour: number): string {
+  const h = Math.min(23, Math.max(0, Math.floor(Number(dayStartHour) || 0)));
+  return new Date(nowMs - (3 + h) * 3_600_000).toISOString().slice(0, 10);
+}

@@ -22,6 +22,7 @@ export type TabId =
   | "qrcodes"
   | "kpis"
   | "auditoria"
+  | "movimento"
   | "notas"
   | "ia"
   | "perfil"
@@ -228,6 +229,7 @@ export const TABS: [TabId, string][] = [
   ["qrcodes", "qr_code_2"],
   ["kpis", "trending_up"],
   ["auditoria", "receipt_long"],
+  ["movimento", "point_of_sale"],
   ["notas", "request_quote"],
   ["ia", "smart_toy"],
   ["perfil", "storefront"],

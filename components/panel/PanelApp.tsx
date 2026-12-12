@@ -78,6 +78,7 @@ import { QrSection } from "./sections/QrSection";
 import { KpisSection } from "./sections/KpisSection";
 import { AuditoriaSection } from "./sections/AuditoriaSection";
 import { NotaFiscalSection } from "./sections/NotaFiscalSection";
+import { MovimentoSection } from "./sections/MovimentoSection";
 import { IaSection } from "./sections/IaSection";
 import { PerfilSection } from "./sections/PerfilSection";
 import { ConfigSection } from "./sections/ConfigSection";
@@ -918,6 +919,7 @@ export function PanelApp({
             {tab === "qrcodes" && <QrSection />}
             {tab === "kpis" && <KpisSection />}
             {tab === "auditoria" && <AuditoriaSection />}
+            {tab === "movimento" && <MovimentoSection />}
             {tab === "notas" && <NotaFiscalSection />}
             {tab === "ia" && <IaSection />}
             {tab === "perfil" && <PerfilSection />}
